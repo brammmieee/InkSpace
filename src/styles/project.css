@@ -1,0 +1,62 @@
+header {
+  flex-wrap: wrap;
+  background: var(--inset);
+  padding: 9px;
+  gap: 6px;
+  border-bottom: 1px solid var(--line);
+  z-index: 2;
+}
+.brand {
+  min-width: 105px;
+  flex: 1;
+  overflow: hidden;
+  white-space: nowrap;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.7px;
+  gap: 10px;
+}
+.logo {
+  width: 30px;
+  height: 30px;
+}
+aside header select {
+  max-width: 118px;
+}
+header button,
+header select {
+  padding: 5px 7px;
+  font-size: 12px;
+}
+.device,
+.network {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+}
+.device small {
+  margin-left: auto;
+}
+.device strong {
+  color: var(--accent);
+}
+.pair > button {
+  margin: 8px;
+  background: var(--active);
+}
+.pair {
+  width: min(360px, 94vw);
+  text-align: center;
+}
+.pair img {
+  width: min(100%, 36dvh);
+  border-radius: var(--radius-tile);
+}
+.pair p {
+  padding: 0;
+  font-size: 12px;
+}

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="512" height="512">
+  <title>InkSpace — a sketch wrapping around a cube</title>
+  <rect width="128" height="128" rx="28" fill="#171320"/>
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M64 18 103 40 64 62 25 40Z" fill="#473571"/>
+    <path d="M64 18 103 40V84L64 106 25 84V40ZM25 40 64 62 103 40M64 62V106" stroke="#bc9aff" stroke-width="6"/>
+    <path id="ink" d="M23 58C-16 108 68 75 92 48" stroke="#171320" stroke-width="13"/>
+    <path d="M23 58C-16 108 68 75 92 48" stroke="#5ff4d1" stroke-width="6"/>
+    <path d="M91 33Q92 46 105 47Q92 48 91 61Q90 48 77 47Q90 46 91 33Z" fill="#5ff4d1"/>
+  </g>
+</svg>

@@ -1,0 +1,22 @@
+WEBVTT
+
+00:00:01.700 --> 00:00:07.000
+On a blank plane, draw a helmet, flight suit and boots.
+
+00:00:07.000 --> 00:00:09.850
+Press Enter and label the pilot sketch.
+
+00:00:09.850 --> 00:00:13.100
+The assistant reads the sketch through MCP and writes a Sculta model.
+
+00:00:13.100 --> 00:00:16.000
+Import Pilot.glb and set the drawing plane on the pilot's back.
+
+00:00:16.000 --> 00:00:21.400
+Sketch swept wings and twin turbines. Label the new marks.
+
+00:00:21.400 --> 00:00:24.650
+The assistant uses the new sketch to update the model in Sculta.
+
+00:00:24.650 --> 00:00:35.300
+Import Skyframe.glb and orbit to inspect the wings. Sketch another change to continue.

@@ -1,0 +1,90 @@
+# InkSpace reference
+
+[Quick start and video](https://brammmieee.github.io/InkSpace/)
+
+## Run from source
+
+Use Node 22.12+ on Linux. Pick a project directory outside the source checkout. Keep one server per directory.
+
+```sh
+npm ci
+npm run build
+export MARKUP_DIR="$HOME/Documents/Review"
+export MARKUP_NAME="My project"
+npm run import -- "Revision A" /path/to/assembly.glb
+npm start
+```
+
+Open `http://127.0.0.1:4317/`. `PORT` overrides 4317. The browser can also import a self-contained, uncompressed GLB as a new revision. For optional labels and grouping, pass a JSON file as a third import argument. Its keys are mesh node names, and values look like `{"name":"Wheel","group":["Chassis"],"layer":"Hardware","hidden":false}`. Use unique, stable mesh names. Models with multiple layers have a Layers grouping option in the outliner. Model coordinates use glTF metres, Y up. Use consistent origins and scales for camera comparison.
+
+## Review
+
+Right-click on the canvas, press Y, or tap the current tool at bottom left for the drawing palette. Pick a color and a width (2, 4, 8 or 12 px), then tap a tool or the checkmark to resume. V opens the floating project drawer with camera controls, model revisions, parts, sketches and agent proposals. Opening it preserves the canvas size and camera.
+
+Select parts with Q and click in the viewport or outliner. Shift-click toggles individual parts in the selection. H hides the selection, Shift+H isolates it and Alt+H reveals all parts.
+Visibility changes and drawing edits share undo (Ctrl+Z) and redo (Ctrl+Shift+Z) in the current session. Undoing a hide also restores the selection.
+
+For a right-handed pen, keep your left hand over QWERTY. Q selects, W draws on surfaces, A draws in 3D, S draws on the current view, E erases and T measures. Hold Space before touching the pen down to orbit, Shift+Space to pan, or Ctrl+Space to zoom. A pen eraser tip reported as pointer button 5 temporarily erases. Z/X undo/redo; V toggles the sidebar. The number row 1/2/3 gives front/right/top (Shift reverses), 4 toggles projection, C frames all and B resets. Shift+F looks straight at a drawing plane.
+
+* Middle drag orbits, Shift-middle pans and Ctrl-middle or the wheel zooms. Numpad 1/3/7 give front/right/top; Ctrl reverses. Numpad 5 switches projection, Home frames visible parts, numpad decimal frames a selection.
+* Select a pencil or hold D to draw with the last one. Surface follows visible geometry. View draws over a saved camera angle. Click a stroke in Sketch to recall its camera and visibility.
+* Press E to toggle the stroke eraser. Click or drag over visible marks and measurements. Esc cancels a drag; Ctrl+Z restores the entire pass. Agent proposals have their own dismissal controls.
+* Press N for the sidebar. Press P and draw anywhere: the first stroke sets a camera-facing plane through the part you touch, or through the orbit target if you start on the background. Shift-click to move the plane through a part. Alt-click to align it to a face. Choose XY, XZ, YZ or three model points for another orientation, then adjust the signed offset in millimetres. Look at plane rotates the view perpendicular to the grid. F releases it.
+* Hold Ctrl at the end to interpolate depth to a second part; the cyan ring previews the endpoint. Tab and drag reshape a plane stroke. G and R grab or rotate locally around the nearest sample of the selected plane stroke. Enter confirms, Esc cancels. Anchored points stay put.
+* Measure between two surface points. The label is the straight-line distance in mm. This is a mesh review tool; confirm engineering dimensions in CAD.
+* New sketch keeps the old one in History. Switching sketches and revisions preserves the camera. Drawing and Set active change MCP context; browsing does not. Use History to choose a specific comparison target.
+* Sketches and captured JPEG views are saved under `MARKUP_DIR` (default `./data`). Keep this directory private. Screenshots are historical: they may show strokes subsequently removed. Deleted marks can leave image files in the folder. Reload before editing the same sketch from a different tab; conflicting saves are rejected. Avoid editing the same directory on multiple computers.
+
+## OpenCode
+
+Merge the following entry into `mcp.servers` in the OpenCode config:
+
+```json
+{"InkSpace":{"type":"remote","url":"http://127.0.0.1:4317/mcp","protocol":"legacy","oauth":false}}
+```
+
+`open_viewer` uses `xdg-open` in the server's desktop session. `read_sketch` summarizes all current strokes, including hidden ones. `view_stroke` supplies the annotated image and optional geometry. `list_sketches` gives revision and sketch IDs. `propose` adds an independently dismissible line or highlight. MCP coordinates are Z-up millimetres `[x,-z,y] × 1000` from glTF, except View marks which use normalized top-left screen coordinates. No agent runs on save. Calling an MCP tool from an AI session can share the requested data with that session's model provider.
+
+The workstation service and MCP bind only to loopback, check Host and Origin, and assume a trusted local machine. Do not expose them through a proxy. All sessions using this endpoint share one project's active sketch.
+
+## Installed app and connected devices
+
+Open **V → Devices** to see live browser and standalone PWA sessions on this server. Each open window counts separately. Choose **Install InkSpace** or use your browser's Install app menu. The laptop must be reachable to load and save projects. Drawing, Camera, Outliner and Review fold independently and remember their state per browser origin.
+
+## Optional private Wi-Fi or NetBird pairing
+
+On a trusted private /24 network, reserve the workstation's address. Run `python3 wifi-cert.py <IPv4> <empty-private-directory> Markup-WiFi.crt` with Python cryptography installed. Set `MARKUP_WIFI_IP` and `MARKUP_TLS_DIR` to that address and directory and restart the service. Only transfer the public `.crt` through a trusted channel. The CA signing key is discarded; the workstation TLS key stays private. Regenerate and replace the trusted certificate if the address changes or after one year.
+
+For NetBird, generate a separate certificate with the laptop's NetBird IPv4 address, another empty directory and `InkSpace-NetBird.crt`. Configure `MARKUP_NETBIRD_IP` and `MARKUP_NETBIRD_TLS_DIR`. The listener accepts peers within the same /16 subject to NetBird policy. The MCP endpoint stays on loopback.
+
+On Samsung, download the matching `.crt` and search Settings for **Install from device storage → CA certificate**. Verify the source before trusting it. On the laptop open **V → Devices → Pair via NetBird** or **Pair via Wi-Fi** and scan the QR with the phone's camera. The HTTPS listener on port 4318 starts on demand. Each code lasts two minutes and pairs one browser for full viewer access, including edits and imports. Sessions last up to 30 days. Stopping a network disconnects its clients and revokes their sessions. Restarting the service ends all pairing. Remove the certificate from trusted user credentials when no longer needed.
+
+Use the S Pen for the active tool. Drag one finger to orbit and two to pan or pinch to zoom. Tap the hand to toggle finger drawing. Tap the current tool for the palette. Hold A or P, long-press the 3D plane button, or right-click it to open plane presets at the pen. The grid button beside the plane pencil opens the same settings. Tap a face or three points on the model when prompted.
+
+With **3D plane** selected, right-click the canvas or tap the drawing palette to see the plane presets beside the drawing tools. On narrow screens the presets appear underneath. Choose an axis or View to adjust the offset, or choose Face or 3 points to pick directly on the model.
+
+In **Review → Sketch**, click a mark with a grid icon to resume drawing on its original plane. This restores the camera, anchor, orientation and signed offset. For older marks, InkSpace estimates the plane from the points, falling back to a camera-facing plane for straight strokes. A hint identifies estimates.
+
+Tap **A** to reset the plane, then tap the model to set depth without drawing or drag to start a stroke immediately. Hold **F** and drag the pen up or down to slide the plane (0.5 mm per pixel). Lift the pen to keep the offset or press Esc during the drag to cancel. A tap of F alone releases the plane. Hold A to open presets without resetting.
+
+## Annotations
+
+Draw one or more marks, then press **Enter** or tap the mark count in the dock. Type a note and press **Enter** again. **Esc** cancels the text entry and keeps the marks pending. Unlabelled marks in older sketches also start as pending. The brush advances through twelve colors; you can always choose a color manually.
+
+In **Review → Sketch**, select a note to highlight its marks and recall the latest view. Double-click the text or choose Edit to revise it. Add attaches new marks until you press Enter or Done. Expand a note to move individual marks between notes or back to Pending. The hash button shows numbered markers. Visibility and Solo affect your current view; Resolve hides the group and saves its status. Reopen brings it back. Delete removes a selected note and its marks. Clear removes all notes and pending marks after confirmation. Use Z/X for undo/redo during this session.
+
+When you explicitly request review, `read_sketch` includes open and resolved annotations, their stroke IDs and parts, plus all pending strokes. `propose` accepts an optional `annotation` UUID. Agent suggestions remain separate, even after clearing marks.
+
+## Code and configuration
+
+- `config/drawing.js` defines brush defaults, palette choices, input timing, pixel tolerances and validation limits. `config/shortcuts.js` feeds the keyboard handlers, badges and help.
+- `config/scene.js` controls the camera, lighting, grid, ink and image export. `shared/units.js` converts glTF metres to CAD millimetres and back.
+- `config/server.js` reads workstation settings, including `PORT` and `MARKUP_HTTPS_PORT`. `config/sharing.js` contains public pairing labels and expiry. `server.js` keeps MCP and pairing controls on loopback; `server/viewer.js` contains the routes shared with paired devices.
+- `src/App.jsx` manages project navigation and live updates. `src/Workspace.jsx` connects the active sketch to `src/viewport.js`. See `src/hooks/` for history and palette gestures, `src/scene/` for model loading, input, planes and ink, and `src/ui/` for controls.
+- `src/styles/theme.css` defines shared colors and popup sizing. `src/styles/index.css` loads base controls, feature styles and responsive overrides in cascade order.
+
+## Check
+
+Run `npm run check` for lint, unit tests and the production build.
+
+`npm test` covers geometry and local state. `CHROME=/path/to/chrome node smoke.js /path/to/fixture.glb` runs an isolated browser and MCP test on port 14317. Its fixed screen coordinates require geometry around the center of the viewport.

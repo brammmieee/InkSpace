@@ -1,0 +1,69 @@
+.note-shade {
+  background: transparent;
+}
+.note-editor {
+  position: fixed;
+  --width: min(360px, 100vw - 2 * var(--gap));
+  width: var(--width);
+  left: clamp(var(--gap), var(--x), 100vw - var(--width) - var(--gap));
+  top: clamp(var(--gap), var(--y) + var(--gap), 100dvh - 64px);
+  display: flex;
+  background: var(--popup-background);
+  box-shadow: var(--popup-shadow);
+  border-radius: var(--radius-tile);
+  padding: 6px;
+  z-index: 7;
+}
+.note-editor input {
+  min-width: 0;
+  flex: 1;
+  background: var(--deep);
+  border: 0;
+  border-radius: var(--radius-control);
+  padding: 8px;
+}
+.note-editor button[type="submit"],
+.pending {
+  color: var(--accent);
+}
+.pending {
+  font-size: 11px;
+  width: 100%;
+  background: var(--tile);
+}
+.annotation {
+  border-bottom: 1px solid var(--line);
+}
+.annotation button,
+.note-actions button {
+  padding: 5px;
+  gap: 4px;
+}
+.annotation .part span {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.review .row select {
+  max-width: 70px;
+  font-size: 11px;
+  padding: 4px;
+}
+.note-actions {
+  gap: 2px;
+  justify-content: space-between;
+}
+.note-actions button {
+  font-size: 11px;
+}
+.annotation .row:has(select) {
+  padding-left: 12px;
+}
+@media (pointer: coarse) {
+  .note-editor input {
+    font-size: 16px;
+  }
+  .note-editor button {
+    min-width: 40px;
+  }
+}

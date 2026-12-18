@@ -1,0 +1,38 @@
+.error {
+  position: fixed;
+  top: 64px;
+  left: 10%;
+  max-width: 75%;
+  background: #652742;
+  padding: 8px 15px;
+  z-index: 5;
+  border-radius: var(--radius-tile);
+}
+.shade {
+  position: fixed;
+  inset: 0;
+  background: #110d1bab;
+  display: grid;
+  place-items: center;
+  z-index: 6;
+}
+article {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  max-height: 90vh;
+  overflow: auto;
+  padding: 12px 22px 22px;
+}
+article h3 {
+  padding: 6px 0 14px;
+}
+article .row {
+  justify-content: space-between;
+  gap: 36px;
+}
+kbd {
+  background: #383148;
+  border-radius: 4px;
+  padding: 4px 7px;
+}

@@ -1,0 +1,64 @@
+{
+  "name": "inkspace",
+  "description": "Sketch 3D models with AI using a local MCP server. Draw in 3D, annotate GLBs, and iterate with Sculta or Blender.",
+  "license": "Apache-2.0",
+  "homepage": "https://brammmieee.github.io/InkSpace/",
+  "repository": "github:brammmieee/InkSpace",
+  "keywords": [
+    "3d-modeling",
+    "sketch-to-3d",
+    "ai",
+    "mcp",
+    "glb",
+    "threejs",
+    "sculta",
+    "3d-sketching"
+  ],
+  "engines": {
+    "node": ">=22.12"
+  },
+  "bin": {
+    "inkspace": "./bin/inkspace.js"
+  },
+  "files": [
+    "bin",
+    "dist",
+    "config",
+    "server",
+    "shared",
+    "server.js",
+    "mcp.js",
+    "store.js",
+    "LICENSE",
+    "THIRD_PARTY_NOTICES.txt"
+  ],
+  "type": "module",
+  "version": "0.2.0",
+  "scripts": {
+    "build": "vite build",
+    "prepack": "npm run build",
+    "start": "node server.js",
+    "test": "node --test",
+    "lint": "oxlint --deny-warnings src server shared config test bin *.js",
+    "check": "npm run lint && npm test && npm run build",
+    "import": "node import.js"
+  },
+  "dependencies": {
+    "@fontsource-variable/inter": "^5.3.2",
+    "@modelcontextprotocol/sdk": "^1.25.0",
+    "express": "^5.2.1",
+    "lucide-react": "^0.562.0",
+    "qrcode": "^1.5.4",
+    "react": "^19.2.3",
+    "react-dom": "^19.2.3",
+    "three": "0.180.0",
+    "three-mesh-bvh": "^0.9.4",
+    "zod": "^4.2.1"
+  },
+  "devDependencies": {
+    "oxlint": "^1.98.0",
+    "playwright-core": "^1.58.0",
+    "prettier": "^3.7.4",
+    "vite": "^7.3.0"
+  }
+}

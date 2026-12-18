@@ -1,0 +1,13 @@
+node_modules/
+dist/
+*.glb
+*.env
+data/
+*.log
+*.pem
+*.key
+*.crt
+*.p12
+*.tgz
+.env*
+.npmrc

@@ -1,0 +1,30 @@
+:root {
+  --popup-width: 292px;
+  --popup-gap: 8px;
+  --palette-height: 184px;
+  --plane-height: 210px;
+  --popup-background: color-mix(in srgb, var(--panel) 98%, transparent);
+  --popup-shadow: 0 8px 26px #0e081866, inset 0 0 0 1px #ffffff24;
+  --tile: #ffffff08;
+  --tile-hover: color-mix(in srgb, var(--panel), var(--accent) 18%);
+  --tile-active: color-mix(in srgb, var(--accent) 25%, var(--active));
+  --icon: #cfb7fe;
+  --online: #62e1b4;
+  --offline: #ff986b;
+  font:
+    13px "Inter Variable",
+    sans-serif;
+  --text: #eeeaf9;
+  --active: #493567;
+  --inset: #1d1928;
+  --hold-marker: #cdb6ed;
+  --radius-control: 6px;
+  --radius-tile: 8px;
+  color: var(--text);
+  --line: #393448;
+  --muted: #aaa2be;
+  --accent: #bb96ff;
+  --panel: #231f30;
+  --deep: #191622;
+  color-scheme: dark;
+}

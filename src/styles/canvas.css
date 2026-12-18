@@ -1,0 +1,111 @@
+main {
+  height: 100%;
+}
+.settings {
+  bottom: 12px;
+  left: 12px;
+}
+.finger {
+  display: none;
+}
+.hint {
+  pointer-events: none;
+}
+.stage {
+  height: 100%;
+  position: relative;
+  min-height: 0;
+  overflow: hidden;
+  background: radial-gradient(
+    ellipse at 50% 44%,
+    var(--glow) 0%,
+    color-mix(in srgb, var(--panel), var(--glow) 45%) 58%,
+    var(--panel) 100%
+  );
+  isolation: isolate;
+}
+.stage:before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(#d5c3ff28 0.8px, transparent 1px) 50% 50%/22px
+    22px;
+  mask-image: linear-gradient(#0006, #0009);
+}
+canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: crosshair;
+}
+.select canvas {
+  cursor: default;
+}
+.erase canvas {
+  cursor:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Ccircle cx='12' cy='12' r='10' stroke='black' stroke-width='3' fill='white' fill-opacity='.16'/%3E%3Ccircle cx='12' cy='12' r='10' stroke='white' stroke-width='1.5' fill='none'/%3E%3C/svg%3E")
+      12 12,
+    crosshair;
+}
+.overlay {
+  pointer-events: none;
+}
+.dock,
+.hint {
+  position: absolute;
+  padding: 5px;
+  border: 1px solid #ffffff19;
+  border-radius: 11px;
+  background: var(--popup-background);
+  box-shadow: 0 5px 16px #100a2030;
+}
+.dock {
+  display: flex;
+  align-items: center;
+  font-size: 12px;
+  gap: 2px;
+  padding: 4px;
+}
+.dock button,
+.viewControls button {
+  padding: 6px;
+}
+.selection-actions {
+  bottom: calc(100% + 8px);
+  left: -1px;
+  max-width: calc(100vw - 24px);
+}
+.selection {
+  max-width: 180px;
+  padding-left: 6px;
+}
+.project-dock {
+  right: 12px;
+  bottom: 12px;
+}
+.project-dock span {
+  max-width: 18vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hint,
+.loading {
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 10px;
+  gap: 1px;
+  font-size: 12px;
+}
+.hint,
+.loading {
+  position: absolute;
+  bottom: auto;
+  top: 18px;
+  padding: 10px 15px;
+}
+.loading {
+  top: 48%;
+  color: var(--accent);
+}

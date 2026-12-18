@@ -1,0 +1,9 @@
+@import "./theme.css";
+@import "./base.css";
+@import "./project.css";
+@import "./canvas.css";
+@import "./palettes.css";
+@import "./drawer.css";
+@import "./dialogs.css";
+@import "./annotations.css";
+@import "./responsive.css";

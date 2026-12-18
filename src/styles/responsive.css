@@ -1,0 +1,94 @@
+@media (max-width: 480px) {
+  .project-dock span,
+  .settings .separator {
+    display: none;
+  }
+  .dock button {
+    padding: 5px 3px;
+  }
+}
+@media (pointer: coarse) {
+  .finger {
+    display: inline-flex;
+  }
+  .dock .keycap,
+  .dock .separator,
+  .project-dock span,
+  .drawer-tools .keycap,
+  .viewControls .keycap,
+  .layerbar .keycap {
+    display: none;
+  }
+  .dock button {
+    min-width: 40px;
+    min-height: 42px;
+  }
+  .settings {
+    left: 6px;
+    bottom: 8px;
+  }
+  .project-dock {
+    right: 6px;
+    bottom: 8px;
+  }
+  .project-dock small {
+    position: absolute;
+    bottom: 54px;
+    right: 4px;
+  }
+  .planePicker button,
+  .planePicker input {
+    min-height: 40px;
+  }
+  aside .drawer-tools button,
+  aside .viewControls button {
+    height: 40px;
+    padding-left: 9px;
+    gap: 6px;
+    font-size: 12px;
+  }
+  .drawer-tools svg,
+  .viewControls svg {
+    width: 16px;
+    height: 16px;
+  }
+  .empty svg,
+  .empty span {
+    display: none;
+  }
+  .row button,
+  .layerbar button,
+  header button {
+    min-height: 36px;
+  }
+  aside {
+    overscroll-behavior: contain;
+  }
+  .section-toggle {
+    height: 42px;
+  }
+  .outliner[data-collapsed="false"],
+  .review[data-collapsed="false"] {
+    flex-basis: 275px;
+  }
+  .search input,
+  .planePicker input {
+    font-size: 16px;
+  }
+  :root {
+    --palette-height: 204px;
+    --plane-height: 236px;
+  }
+  .palette .keycap {
+    display: none;
+  }
+  @media (max-width: 365px) {
+    .settings > button:first-child {
+      font-size: 0;
+      gap: 0;
+    }
+    .settings > button:first-child i {
+      display: none;
+    }
+  }
+}

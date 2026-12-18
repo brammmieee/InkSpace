@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>
+      Sketch 3D models with AI | InkSpace · Local 3D sketching and MCP
+    </title>
+    <meta
+      name="description"
+      content="Create a 3D model with AI by sketching. Draw in 3D, generate a GLB with Sculta, then sketch changes on the model. Open-source local MCP server and tutorial."
+    />
+    <link rel="canonical" href="https://brammmieee.github.io/InkSpace/" />
+    <link rel="icon" href="icon.svg" />
+    <meta property="og:title" content="InkSpace · Sketch 3D models with AI" />
+    <meta
+      property="og:description"
+      content="From a pilot sketch to a winged flight suit in two passes. Watch the real workflow and try it locally."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://brammmieee.github.io/InkSpace/" />
+    <meta
+      property="og:image"
+      content="https://brammmieee.github.io/InkSpace/preview.jpg"
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="stylesheet" href="site.css" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareSourceCode",
+        "name": "InkSpace",
+        "codeRepository": "https://github.com/brammmieee/InkSpace",
+        "license": "https://www.apache.org/licenses/LICENSE-2.0",
+        "programmingLanguage": "JavaScript",
+        "description": "An open-source 3D sketching app and MCP server for iterative AI-assisted modeling.",
+        "video": {
+          "@type": "VideoObject",
+          "name": "Sketch a pilot and add wings with AI",
+          "description": "Two passes through InkSpace, an AI assistant and Sculta, using real 3D sketches and GLB imports.",
+          "thumbnailUrl": "https://brammmieee.github.io/InkSpace/preview.jpg",
+          "contentUrl": "https://brammmieee.github.io/InkSpace/sketch-to-3d.mp4",
+          "uploadDate": "2026-12-18T20:00:00Z",
+          "duration": "PT35S"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <header>
+      <a class="brand" href="./"
+        ><img src="icon.svg" width="46" height="46" alt="" />InkSpace</a
+      >
+      <nav>
+        <a href="#install">Install</a>
+        <a href="https://github.com/brammmieee/InkSpace">GitHub ↗</a>
+      </nav>
+    </header>
+    <main>
+      <div class="hero">
+        <div>
+          <small>OPEN SOURCE · LOCAL MCP SERVER</small>
+          <h1>Sketch 3D models <em>with AI.</em></h1>
+          <p>
+            Draw your idea in 3D. Ask your assistant to build it. Sketch the
+            next change right on the model.
+          </p>
+          <a class="cta" href="#install">Try InkSpace ↓</a>
+        </div>
+        <figure id="demo">
+          <video
+            controls
+            playsinline
+            preload="metadata"
+            poster="preview.jpg"
+            width="1280"
+            height="720"
+            aria-label="InkSpace pilot and wing sketch demo"
+            src="sketch-to-3d.mp4"
+          >
+            <track
+              kind="captions"
+              src="demo.vtt"
+              srclang="en"
+              label="English"
+            />
+          </video>
+          <figcaption>
+            35 seconds · Real InkSpace session, scripted pen input. AI
+            generation time condensed.
+          </figcaption>
+        </figure>
+      </div>
+      <section id="install">
+        <small>01 / SETUP</small>
+        <h2>Install the local MCP server</h2>
+        <p>
+          You'll need Node.js 22.12+, npm, a WebGL browser and an MCP-compatible
+          AI client. Install InkSpace from GitHub Releases. Sculta is a
+          separate, optional modeling engine.
+        </p>
+        <pre><code>npm install -g https://github.com/brammmieee/InkSpace/releases/download/v0.2.0/inkspace-0.2.0.tgz
+npm install -g sculta-3d@0.4.7</code></pre>
+        <p>
+          For OpenCode, merge these entries into <code>mcp.servers</code> in
+          <code>opencode.json</code>. Other clients can launch the same commands
+          over stdio.
+        </p>
+        <pre><code>{
+  "mcp": {
+    "servers": {
+      "InkSpace": { "type": "local", "command": ["inkspace", "--stdio"] },
+      "Sculta": { "type": "local", "command": ["sculta-mcp"] }
+    }
+  }
+}</code></pre>
+        <p>
+          Start your client, then open
+          <a href="http://127.0.0.1:4317/">127.0.0.1:4317</a>. For multiple
+          clients, run <code>inkspace</code> once instead and connect each to
+          <code>http://127.0.0.1:4317/mcp</code>.
+        </p>
+      </section>
+      <section>
+        <small>02 / FIRST MODEL</small>
+        <h2>How to create a 3D model by sketching</h2>
+        <ol>
+          <li>
+            <b>Sketch the pilot.</b> Choose <strong>Sketch in 3D</strong>. Press
+            <kbd>3</kbd> for the top view, then <kbd>A</kbd> for a fresh drawing
+            plane. Draw the helmet, suit and boots. Press <kbd>Enter</kbd>, type
+            “Make a 1.8 m pilot in a flight suit”, and press
+            <kbd>Enter</kbd> again.
+          </li>
+          <li>
+            <b>Ask your AI assistant:</b>
+            <blockquote>
+              Read my InkSpace sketch with read_sketch. Inspect the saved views
+              and stroke geometry. Build a pilot in Sculta using the marked
+              dimensions. Keep the source and export the entire scene to
+              Pilot.glb.
+            </blockquote>
+          </li>
+          <li>
+            <b>Draw the wings.</b> Press <kbd>V</kbd> →
+            <strong>Import GLB</strong>. Press <kbd>A</kbd> and tap the pilot’s
+            back to set depth. Trace wings and turbines. Label them, then ask
+            your assistant to update the source and export a new GLB.
+          </li>
+          <li>
+            <b>Compare and repeat.</b> Import the new revision. Compare from the
+            same camera, resolve completed notes and sketch the next change. Use
+            <kbd>W</kbd> for surface marks and <kbd>Space</kbd> + drag to orbit.
+          </li>
+        </ol>
+        <details>
+          <summary>Rebuild the two example models</summary>
+          <p>
+            Download <a href="Pilot.pipe" download>Pilot.pipe</a> and
+            <a href="Skyframe.pipe" download>Skyframe.pipe</a>. With Sculta
+            installed, run:
+          </p>
+          <pre><code>sculta eval --scene --out Pilot.glb &lt; Pilot.pipe
+sculta eval --scene --out Skyframe.glb &lt; Skyframe.pipe</code></pre>
+          <p>
+            The flight suit is a visual concept. The video shows actual browser
+            captures, with title cards summarizing MCP calls and the AI-written
+            Sculta code between imports.
+          </p>
+        </details>
+      </section>
+      <section>
+        <small>03 / PRIVACY</small>
+        <h2>You decide when to ask</h2>
+        <p>
+          Sketches and images stay on your machine by default. InkSpace never
+          starts an AI task. A connected client can read project data, including
+          screenshots, and send it to its provider. Only connect clients you
+          trust.
+        </p>
+        <p>
+          <a href="https://github.com/brammmieee/InkSpace/blob/main/GUIDE.md"
+            >All controls and setup options ↗</a
+          >
+        </p>
+      </section>
+    </main>
+    <footer>
+      InkSpace · Apache 2.0 ·
+      <a href="https://github.com/brammmieee/InkSpace/issues">Feedback</a> ·
+      <a href="https://github.com/wrong-nebula/sculta">Sculta</a>
+    </footer>
+  </body>
+</html>

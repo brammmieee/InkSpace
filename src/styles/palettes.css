@@ -1,0 +1,204 @@
+.palette-group,
+.planePicker[role="dialog"] {
+  --width: var(--popup-width);
+  --height: var(--plane-height);
+  --margin: calc(2 * var(--popup-gap));
+  position: fixed;
+  z-index: 4;
+  width: min(var(--width), 100vw - var(--margin));
+  max-height: calc(100dvh - var(--margin));
+  left: clamp(
+    var(--popup-gap),
+    var(--x) - var(--popup-width) / 2,
+    100% - var(--width) - var(--popup-gap)
+  );
+  top: clamp(
+    var(--popup-gap),
+    var(--y) - var(--palette-height) / 2,
+    100% - var(--height) - var(--popup-gap)
+  );
+}
+.palette-group {
+  --height: var(--palette-height);
+  display: flex;
+  gap: var(--popup-gap);
+  align-items: stretch;
+}
+.palette-group:has(.planePicker) {
+  --width: calc(2 * var(--popup-width) + var(--popup-gap));
+  --height: var(--plane-height);
+}
+.palette-group > * {
+  flex: 1;
+  min-width: 0;
+}
+.planePicker {
+  overflow: auto;
+  padding: 10px;
+  font-size: 12px;
+  user-select: none;
+}
+.plane-title,
+.plane-options {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.plane-title {
+  font-weight: 600;
+  padding-left: 4px;
+}
+.plane-title > svg,
+.plane-grid svg,
+.plane-grid strong {
+  color: var(--icon);
+}
+.plane-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
+  margin: 9px 0;
+}
+.plane-grid button {
+  height: 54px;
+  gap: 4px;
+  flex-direction: column;
+  background: var(--tile);
+  font-size: 11px;
+}
+.plane-grid strong {
+  font-size: 14px;
+  line-height: 18px;
+}
+.plane-grid button:hover {
+  background: var(--tile-hover);
+}
+.plane-grid button.active {
+  background: var(--tile-active);
+  color: white;
+}
+.plane-grid .active strong,
+.plane-grid .active svg {
+  color: white;
+}
+.planePicker small {
+  display: block;
+  padding: 7px 4px;
+}
+.plane-options {
+  justify-content: space-between;
+  font-size: 11px;
+}
+.plane-options label {
+  white-space: nowrap;
+  color: #c9c1db;
+}
+.plane-options input {
+  width: 60px;
+  background: #181423;
+  border: 1px solid #5e5077;
+  border-radius: 4px;
+  padding: 4px;
+}
+.plane-options button,
+.plane-title button {
+  padding: 5px 7px;
+}
+[data-plane-hold] {
+  position: relative;
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+[data-plane-hold]::after {
+  content: "";
+  position: absolute;
+  bottom: 3px;
+  right: 3px;
+  border: 3px solid transparent;
+  border-right-color: var(--hold-marker);
+  border-bottom-color: var(--hold-marker);
+}
+.palette-shield {
+  position: fixed;
+  inset: 0;
+  z-index: 4;
+  touch-action: none;
+  user-select: none;
+}
+.palette,
+.planePicker {
+  border-radius: 15px;
+  background: var(--popup-background);
+  box-shadow: var(--popup-shadow);
+}
+.palette {
+  min-height: var(--palette-height);
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: 3fr 2fr;
+  padding: 10px;
+}
+.palette > div {
+  display: grid;
+  gap: 4px;
+  padding-left: 9px;
+}
+.palette .palette-tools {
+  grid-row: span 2;
+  grid-template-columns: 1fr 1fr;
+  padding: 0 9px 0 0;
+  border-right: 1px solid var(--line);
+}
+.palette button {
+  padding: 0;
+  border-radius: var(--radius-tile);
+  background: var(--tile);
+}
+.palette button:hover {
+  background: var(--tile-hover);
+}
+.palette-colors {
+  grid-template-columns: repeat(4, 1fr);
+  padding-bottom: 8px;
+}
+.palette-colors i {
+  width: 18px;
+  height: 18px;
+}
+.palette-colors [aria-pressed="true"] i {
+  outline: 2px solid white;
+  outline-offset: 3px;
+}
+.palette-widths {
+  grid-template-columns: repeat(4, 1fr);
+}
+.palette-widths button {
+  display: grid;
+  grid-template-rows: 16px 13px;
+  align-content: center;
+  font-size: 11px;
+}
+.palette-widths i {
+  width: 19px;
+  border-radius: var(--radius-control);
+}
+.palette-widths [aria-pressed="true"] {
+  background: #47345f;
+  box-shadow: inset 0 0 0 1px #b992f4;
+  color: white;
+}
+@media (max-width: 610px) {
+  .palette-group:has(.planePicker) {
+    --width: var(--popup-width);
+    --height: calc(
+      var(--palette-height) + var(--plane-height) + var(--popup-gap)
+    );
+    flex-direction: column;
+    overflow: auto;
+    touch-action: pan-y;
+  }
+  .palette-group > * {
+    flex: none;
+  }
+}
