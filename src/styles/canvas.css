@@ -1,6 +1,61 @@
 main {
   height: 100%;
 }
+.build {
+  position: fixed;
+  bottom: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: min(360px, 94vw);
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.build span,
+.build-options button:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 230px;
+}
+.build input {
+  background: none;
+  border: none;
+  padding: 6px;
+  min-width: 0;
+  flex: 1;
+  width: 218px;
+  text-overflow: ellipsis;
+}
+.build-options {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  justify-content: space-between;
+}
+.agent-picker {
+  width: min(410px, 94vw);
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.agent-picker select {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  margin-top: 12px;
+}
+.agent-picker footer {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 12px;
+}
+@media (max-width: 1050px), (pointer: coarse) {
+  .build {
+    bottom: 72px;
+  }
+  .build input {
+    width: 175px;
+  }
+}
 .settings {
   bottom: 12px;
   left: 12px;

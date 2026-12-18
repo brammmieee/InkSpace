@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url";
 import { server } from "../config/server.js";
 import { limits } from "../config/drawing.js";
 import * as db from "../store.js";
+import { registerBuild } from "./build.js";
 
 export function requestError(err, req, res, next) {
   if (res.headersSent) return next(err);
@@ -20,6 +21,7 @@ export function createViewer({ subscribe, notify }) {
     next();
   });
   app.use(express.json({ limit: server.jsonLimit }));
+  registerBuild(app, notify);
   app.get("/events", subscribe);
   app.get("/api/project", (_, res) => res.json(db.catalog()));
   app.get("/api/model/:id", (req, res) => res.sendFile(db.glb(req.params.id)));

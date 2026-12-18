@@ -1,10 +1,12 @@
 # InkSpace · Sketch 3D models with AI
 
-Draw what you want in 3D. Your AI assistant gets the sketch, exact coordinates, and camera views through a local MCP server.
+Sketch in 3D, let your coding agent build the model, then draw the next change directly on it.
 
 [![Sketch a pilot, import the AI-generated model, then sketch wings and inspect the result](https://brammmieee.github.io/InkSpace/workflow.gif)](https://brammmieee.github.io/InkSpace/#demo)
 
-Press **Enter** to label your strokes. Ask your assistant to build a GLB with Sculta or Blender. Import it and sketch the next change directly on the model.
+Connect an OpenCode session once. Press **Ctrl + Enter** to build. The new model opens for comparison. **Accept** or **Reject**, then keep sketching.
+
+[Other agents](GUIDE.md#other-agents) can use MCP or a build adapter.
 
 Pair your phone by QR code to draw with an S Pen and orbit with your fingers.
 

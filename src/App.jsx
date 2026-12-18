@@ -7,6 +7,7 @@ import { Button } from "./ui/controls.jsx";
 import { Help } from "./ui/Help.jsx";
 import { ProjectMenu } from "./ui/ProjectMenu.jsx";
 import { Workspace } from "./Workspace.jsx";
+import { Build } from "./ui/Build.jsx";
 
 export function App() {
   const [clients, setClients] = useState([]);
@@ -155,6 +156,7 @@ export function App() {
             : "Opening workspace…"}
         </div>
       )}
+      {sketch && <Build {...{ sketch, project, busy, go, fail, side }} />}
       {error && (
         <div className="error">
           {error}

@@ -86,39 +86,37 @@
             />
           </video>
           <figcaption>
-            35 seconds · Real InkSpace session, scripted pen input. AI
-            generation time condensed.
+            35 seconds · Original MCP workflow with manual imports, scripted pen
+            input and condensed generation. Build now loads the result for you.
           </figcaption>
         </figure>
       </div>
       <section id="install">
         <small>01 / SETUP</small>
-        <h2>Install the local MCP server</h2>
+        <h2>Connect your coding agent</h2>
         <p>
-          You'll need Node.js 22.12+, npm, a WebGL browser and an MCP-compatible
-          AI client. Install InkSpace from GitHub Releases. Sculta is a
-          separate, optional modeling engine.
+          For one-click builds, install Node.js 22.12+, configure OpenCode v2
+          with your preferred model, then install InkSpace and Sculta:
         </p>
-        <pre><code>npm install -g https://github.com/brammmieee/InkSpace/releases/download/v0.2.0/inkspace-0.2.0.tgz
-npm install -g sculta-3d@0.4.7</code></pre>
+        <pre><code>npm install -g https://github.com/brammmieee/InkSpace/releases/download/v0.3.0/inkspace-0.3.0.tgz
+npm install -g sculta-3d@0.4.7
+inkspace</code></pre>
         <p>
-          For OpenCode, merge these entries into <code>mcp.servers</code> in
-          <code>opencode.json</code>. Other clients can launch the same commands
-          over stdio.
+          Open <a href="http://127.0.0.1:4317/">127.0.0.1:4317</a>, start a
+          sketch and choose <strong>Connect OpenCode</strong>. Create a
+          dedicated session or select one in the same workspace. InkSpace
+          remembers that conversation for this project.
         </p>
-        <pre><code>{
-  "mcp": {
-    "servers": {
-      "InkSpace": { "type": "local", "command": ["inkspace", "--stdio"] },
-      "Sculta": { "type": "local", "command": ["sculta-mcp"] }
-    }
-  }
-}</code></pre>
         <p>
-          Start your client, then open
-          <a href="http://127.0.0.1:4317/">127.0.0.1:4317</a>. For multiple
-          clients, run <code>inkspace</code> once instead and connect each to
-          <code>http://127.0.0.1:4317/mcp</code>.
+          <a
+            href="https://github.com/brammmieee/InkSpace/blob/main/GUIDE.md#build-from-the-canvas"
+            >Existing sessions and phone setup</a
+          >
+          ·
+          <a
+            href="https://github.com/brammmieee/InkSpace/blob/main/GUIDE.md#other-agents"
+            >Other agents, adapters and MCP</a
+          >
         </p>
       </section>
       <section>
@@ -133,24 +131,18 @@ npm install -g sculta-3d@0.4.7</code></pre>
             <kbd>Enter</kbd> again.
           </li>
           <li>
-            <b>Ask your AI assistant:</b>
-            <blockquote>
-              Read my InkSpace sketch with read_sketch. Inspect the saved views
-              and stroke geometry. Build a pilot in Sculta using the marked
-              dimensions. Keep the source and export the entire scene to
-              Pilot.glb.
-            </blockquote>
+            <b>Build the pilot.</b> Press <kbd>Ctrl + Enter</kbd> or tap
+            <strong>Build</strong>. Approve any tool requests in OpenCode.
+            Review the generated model and choose <strong>Accept</strong>.
           </li>
           <li>
-            <b>Draw the wings.</b> Press <kbd>V</kbd> →
-            <strong>Import GLB</strong>. Press <kbd>A</kbd> and tap the pilot’s
-            back to set depth. Trace wings and turbines. Label them, then ask
-            your assistant to update the source and export a new GLB.
+            <b>Draw the wings.</b> Press <kbd>A</kbd> and tap the pilot’s back
+            to set depth. Trace wings and turbines. Label them and build again.
           </li>
           <li>
-            <b>Compare and repeat.</b> Import the new revision. Compare from the
-            same camera, resolve completed notes and sketch the next change. Use
-            <kbd>W</kbd> for surface marks and <kbd>Space</kbd> + drag to orbit.
+            <b>Compare and repeat.</b> Compare from the same camera, then accept
+            or reject the revision. Both stay in History. Use <kbd>W</kbd> for
+            surface marks and <kbd>Space</kbd> + drag to orbit.
           </li>
         </ol>
         <details>
@@ -173,8 +165,8 @@ sculta eval --scene --out Skyframe.glb &lt; Skyframe.pipe</code></pre>
         <small>03 / PRIVACY</small>
         <h2>You decide when to ask</h2>
         <p>
-          Sketches and images stay on your machine by default. InkSpace never
-          starts an AI task. A connected client can read project data, including
+          Drawing and saving stay local. Build sends a request to the linked
+          session. A connected client can read project data, including
           screenshots, and send it to its provider. Only connect clients you
           trust.
         </p>

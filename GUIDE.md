@@ -17,6 +17,31 @@ npm start
 
 Open `http://127.0.0.1:4317/`. `PORT` overrides 4317. The browser can also import a self-contained, uncompressed GLB as a new revision. For optional labels and grouping, pass a JSON file as a third import argument. Its keys are mesh node names, and values look like `{"name":"Wheel","group":["Chassis"],"layer":"Hardware","hidden":false}`. Use unique, stable mesh names. Models with multiple layers have a Layers grouping option in the outliner. Model coordinates use glTF metres, Y up. Use consistent origins and scales for camera comparison.
 
+## Build from the canvas
+
+Install OpenCode v2, configure its model, and install Sculta (`npm install -g sculta-3d@0.4.7`) or Blender. Run `inkspace --dir "$HOME/Documents/Review"` and open `http://127.0.0.1:4317/`. The agent needs access to the project folder. Build works without an MCP registration.
+
+1. Start a sketch or import a GLB. Choose **Connect OpenCode** on the workstation. Pick a conversation by title and ID suffix, or choose **New dedicated session**. A dedicated session keeps unrelated prompts and tool calls separate.
+2. Draw and optionally press **Enter** to label marks. Focus the Build field to change the session or modeling tool. Add an optional instruction and press **Ctrl + Enter** (Mac: **⌘ + Enter**) or tap **Build**. Saving alone never calls the agent.
+3. If OpenCode requests permission, respond in that session. **Stop** interrupts the linked session. The adapter checks for a busy session before sending. Avoid using that conversation for other work during a build.
+4. The completed GLB opens automatically if you're still on the unchanged source sketch. Otherwise use **Preview**. **Compare** returns to the original with the same camera. **Accept** activates the new sketch; **Reject** returns to the original. Both revisions remain in History.
+
+The session picker lists recent top-level conversations in the exact workspace. By default this is the InkSpace data folder. Set `INKSPACE_WORKSPACE` to your coding project’s absolute path before starting InkSpace to reuse its conversations. Set `INKSPACE_OPENCODE` if the `opencode` executable isn't on the server's PATH. The link lives in `~/.inkspace/sessions/` per project, workspace and adapter. Switching tabs in OpenCode never redirects a build. To change it, focus the instruction field and click the session name.
+
+**Phone:** pair over HTTPS, then enable **Allow all paired devices to run the agent** in the workstation session picker. This grants every paired device the ability to send instructions with the session's tool permissions. Only enable it for trusted devices. It resets on server restart. Session selection stays on the workstation.
+
+**Privacy and recovery:** each build stores `builds/<id>/sketch.json` with the displayed sketch, notes and paths to JPEGs and the current GLB. The agent can share these with its provider. Keep the project private. Build status is in memory; after a server restart, a completed `model.glb` can be imported manually. If a build fails, check the linked session for permissions or export errors. The OpenCode adapter uses the experimental v2 session wait API.
+
+## Other agents
+
+For chat-driven review, connect your MCP client to `http://127.0.0.1:4317/mcp` or let it launch `inkspace --stdio` instead of running a separate server. Ask it to read the sketch and export a GLB, then import that file. MCP alone does not choose or prompt a conversation.
+
+For one-click Build, set `INKSPACE_ADAPTER` on the workstation to the absolute path of a **trusted** `.mjs` module. It runs with the server's privileges. See [the OpenCode adapter](server/opencode.js). Export `createAdapter(workspace)` returning:
+
+- `name` and async `list()` returning `[{id, title}]` for that workspace.
+- Async `connect(id, title)` returning `{id, title}`. Reserve `"new"` for creating a session. Validate membership before connecting or dispatching.
+- Async `build(id, {folder, text, output})` dispatching `text` to that session, returning `{done, stop}`. `done` is a promise that resolves after the agent finishes writing the self-contained GLB at `output`. `stop` is an optional async cancellation function. Keep credentials inside the adapter.
+
 ## Review
 
 Right-click on the canvas, press Y, or tap the current tool at bottom left for the drawing palette. Pick a color and a width (2, 4, 8 or 12 px), then tap a tool or the checkmark to resume. V opens the floating project drawer with camera controls, model revisions, parts, sketches and agent proposals. Opening it preserves the canvas size and camera.

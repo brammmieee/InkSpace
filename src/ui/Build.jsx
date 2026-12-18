@@ -1,0 +1,279 @@
+import React, { useEffect, useRef, useState } from "react";
+import { Sparkles, X } from "lucide-react";
+import { api } from "../api.js";
+
+export function Build({ sketch, project, busy, go, fail, side }) {
+  const [status, set] = useState(null),
+    [picker, pick] = useState(null),
+    [open, expand] = useState(false);
+  const [instruction, type] = useState(""),
+    [engine, choose] = useState("Sculta"),
+    [pending, wait] = useState(false);
+  const seen = useRef(),
+    generation = useRef(0);
+  const { job, link, agent, local, remote } = status || {};
+  useEffect(() => {
+    const n = ++generation.current;
+    api("build")
+      .then((data) => {
+        if (generation.current === n) set(data);
+      })
+      .catch((e) => fail(e.message));
+  }, [project]);
+  useEffect(() => {
+    if (job?.state !== "ready" || seen.current === job.id) return;
+    seen.current = job.id;
+    if (
+      sketch.id === job.source &&
+      !busy.current &&
+      !busy.failed &&
+      busy.version === job.version
+    )
+      go(job.result);
+  }, [job, sketch]);
+  async function run(fn) {
+    if (pending) return;
+    wait(true);
+    try {
+      await fn();
+    } catch (e) {
+      fail(e.message);
+    } finally {
+      wait(false);
+    }
+  }
+  async function post(route, data) {
+    const response = await api("build/" + route, "POST", data);
+    generation.current++;
+    set(response);
+  }
+  function settings() {
+    if (!local)
+      return fail("Link a session and allow paired builds on the workstation.");
+    run(async () =>
+      pick({ ...(await api("build/sessions")), id: link?.id || "new", remote }),
+    );
+  }
+  function start() {
+    if (!link) return settings();
+    if (busy.current || busy.failed)
+      return fail("Wait for the sketch to save.");
+    run(async () => {
+      await post("start", {
+        id: link.id,
+        sketch: sketch.id,
+        version: busy.version,
+        instruction,
+        engine,
+      });
+      expand(false);
+    });
+  }
+  function decide(action) {
+    if (busy.current || busy.failed)
+      return fail("Wait for the sketch to save.");
+    run(async () => {
+      await post("decision", { id: job.id, action });
+      if (action === "accept" || action === "reject") {
+        type("");
+        const target = action === "accept" ? job.result : job.source;
+        if (sketch.id !== target) await go(target);
+      }
+    });
+  }
+  useEffect(() => {
+    const key = (e) => {
+      if (e.key === "Escape") {
+        pick(null);
+        expand(false);
+      }
+      if (
+        e.key !== "Enter" ||
+        !(e.ctrlKey || e.metaKey) ||
+        e.repeat ||
+        job ||
+        picker ||
+        pending ||
+        side ||
+        !status
+      )
+        return;
+      if (
+        e.target.closest("input,textarea,select") &&
+        !e.target.closest(".build")
+      )
+        return;
+      e.preventDefault();
+      start();
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  });
+  if (!status || side || (!local && !remote)) return null;
+  const label = link
+    ? `${agent} · ${link.title} · ${link.id.slice(-6)}`
+    : `Connect ${agent}`;
+  if (picker)
+    return (
+      <div className="shade">
+        <article
+          className="agent-picker"
+          role="dialog"
+          aria-label="Connect agent"
+        >
+          <h3>
+            {agent} session <span className="spacer" />
+            <button title="Close session picker" onClick={() => pick(null)}>
+              <X size={16} />
+            </button>
+          </h3>
+          <small>{picker.workspace}</small>
+          <select
+            aria-label="Agent session"
+            value={picker.id}
+            onChange={(e) => pick({ ...picker, id: e.target.value })}
+          >
+            <option value="new">New dedicated session</option>
+            {link && !picker.sessions.some((s) => s.id === link.id) && (
+              <option value={link.id}>{label}</option>
+            )}
+            {picker.sessions.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.title} · {s.id.slice(-6)}
+              </option>
+            ))}
+          </select>
+          <p>
+            Build sends your request to this session with access to the saved
+            sketch, views and model. The agent can run tools with your
+            permissions.
+          </p>
+          <label>
+            <input
+              type="checkbox"
+              checked={picker.remote}
+              onChange={(e) => pick({ ...picker, remote: e.target.checked })}
+            />{" "}
+            Allow all paired devices to run the agent until restart
+          </label>
+          <footer>
+            {link && (
+              <button
+                disabled={pending}
+                onClick={() =>
+                  run(async () => {
+                    await post("link", { id: null });
+                    pick(null);
+                  })
+                }
+              >
+                Disconnect
+              </button>
+            )}
+            <button
+              className="active"
+              disabled={pending}
+              onClick={() =>
+                run(async () => {
+                  await post("link", { id: picker.id, remote: picker.remote });
+                  pick(null);
+                  expand(true);
+                })
+              }
+            >
+              Connect
+            </button>
+          </footer>
+        </article>
+      </div>
+    );
+  return (
+    <div className="build dock" aria-live="polite">
+      {job?.state === "running" ? (
+        <>
+          <span title={label}>Building · {link?.title}</span>
+          {job.canStop && (
+            <button
+              disabled={pending}
+              title="Interrupt the linked session"
+              onClick={() => decide("stop")}
+            >
+              Stop
+            </button>
+          )}
+        </>
+      ) : job?.state === "ready" ? (
+        <>
+          <button
+            onClick={() =>
+              go(sketch.id === job.result ? job.source : job.result)
+            }
+          >
+            {sketch.id === job.result ? "Compare" : "Preview"}
+          </button>
+          <button
+            disabled={pending}
+            className="active"
+            onClick={() => decide("accept")}
+          >
+            Accept
+          </button>
+          <button disabled={pending} onClick={() => decide("reject")}>
+            Reject
+          </button>
+        </>
+      ) : job ? (
+        <>
+          <span>Check {agent} · No usable GLB</span>
+          <button onClick={() => decide("dismiss")}>Dismiss</button>
+        </>
+      ) : (
+        <>
+          {open && (
+            <div className="build-options">
+              <button
+                disabled={!local || pending}
+                title={label}
+                onClick={settings}
+              >
+                <span>{label}</span>
+              </button>
+              <select
+                aria-label="Modeling tool"
+                value={engine}
+                onChange={(e) => choose(e.target.value)}
+              >
+                <option>Sculta</option>
+                <option>Blender</option>
+                <option value="the best available modeling tool">Auto</option>
+              </select>
+              <button title="Collapse" onClick={() => expand(false)}>
+                <X size={14} />
+              </button>
+            </div>
+          )}
+          {link && (
+            <input
+              aria-label="Build instructions"
+              maxLength={2000}
+              value={instruction}
+              placeholder={label}
+              title={label}
+              onFocus={() => expand(true)}
+              onChange={(e) => type(e.target.value)}
+            />
+          )}
+          <button
+            className="active"
+            disabled={pending}
+            onClick={start}
+            title={link ? `Build with ${label} · Ctrl + Enter` : label}
+          >
+            <Sparkles size={15} />
+            {link ? "Build" : label}
+          </button>
+        </>
+      )}
+    </div>
+  );
+}

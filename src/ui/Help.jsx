@@ -66,6 +66,7 @@ export function Help({ close }) {
             "Grab / rotate locally near cursor",
           ],
           [`Enter`, "Label pending marks / finish adding"],
+          [`Ctrl + Enter`, "Build with linked agent"],
           [`Delete`, "Delete selected annotation"],
           [`Enter · Esc`, "Confirm / cancel"],
           [`${keys.undo} · ${keys.redo}`, "Undo / redo"],

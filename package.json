@@ -33,7 +33,7 @@
     "THIRD_PARTY_NOTICES.txt"
   ],
   "type": "module",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "scripts": {
     "build": "vite build",
     "prepack": "npm run build",
