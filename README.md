@@ -10,4 +10,4 @@ Connect an OpenCode session once. Press **Ctrl + Enter** to build. The new model
 
 Pair your phone by QR code to draw with an S Pen and orbit with your fingers.
 
-**[Install InkSpace · Watch the demo · Read the docs →](https://brammmieee.github.io/InkSpace/)**
+**[Install InkSpace · Watch the demo · Read the docs →](https://brammmieee.github.io/InkSpace/)** · [Contribute](CONTRIBUTING.md)
