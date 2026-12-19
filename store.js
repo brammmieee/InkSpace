@@ -127,11 +127,13 @@ const schema = z.object({
   version: z.number().int(),
   strokes: z.array(stroke),
   image: z.string().optional(),
+  detailImage: z.string().optional(),
   imageId: z.uuid().optional(),
 });
 export function save(id, input) {
   const current = get(id),
-    { version, strokes, image, imageId, annotations } = schema.parse(input);
+    { version, strokes, image, detailImage, imageId, annotations } =
+      schema.parse(input);
   if (current.version !== version)
     throw Error("Sketch changed in another tab. Reload before editing.");
   if (current.annotations?.length && !annotations)
@@ -145,9 +147,20 @@ export function save(id, input) {
   )
     throw Error("Invalid annotation reference");
   if (image && imageId && strokes.some((s) => s.id === imageId)) {
-    if (!image.startsWith("data:image/jpeg;base64,"))
-      throw Error("Bad view image");
-    write(`${id}-${imageId}.jpg`, Buffer.from(image.split(",")[1], "base64"));
+    const images = [["", image]];
+    if (
+      detailImage &&
+      strokes.some((s) => s.id === imageId && s.mode === "surface")
+    )
+      images.push(["-detail", detailImage]);
+    for (const [suffix, data] of images) {
+      if (!data.startsWith("data:image/jpeg;base64,"))
+        throw Error("Bad view image");
+      write(
+        `${id}-${imageId}${suffix}.jpg`,
+        Buffer.from(data.split(",")[1], "base64"),
+      );
+    }
   }
   json(`${id}.json`, {
     version: version + 1,
@@ -157,6 +170,11 @@ export function save(id, input) {
   });
   activate(id);
   return version + 1;
+}
+export function detailPath(id, stroke) {
+  if (stroke.mode !== "surface") return;
+  const name = file(`${id}-${stroke.id}-detail.jpg`);
+  if (fs.existsSync(name)) return name;
 }
 export function photo(id, strokeId) {
   if (!get(id).strokes.some((s) => s.id === strokeId))

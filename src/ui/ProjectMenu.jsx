@@ -1,12 +1,12 @@
 import { keys } from "../../config/shortcuts.js";
 import React, { useRef, useState } from "react";
-import { Pencil, Keyboard, Upload, X } from "lucide-react";
+import { Pencil, Keyboard, Upload, X, Settings, Palette } from "lucide-react";
 import { api } from "../api.js";
 import { Button } from "./controls.jsx";
 import { Devices } from "./Devices.jsx";
 import { themes, applyTheme } from "../themes.js";
 
-function Import({ go, fail }) {
+function Import({ go, fail, compact }) {
   const ref = useRef();
   return (
     <>
@@ -37,7 +37,7 @@ function Import({ go, fail }) {
         title="Import GLB revision"
         onClick={() => ref.current.click()}
       >
-        Import GLB
+        {!compact && "Import GLB"}
       </Button>
     </>
   );
@@ -53,14 +53,33 @@ export function ProjectMenu({
   clients,
 }) {
   const [theme, setTheme] = useState(document.documentElement.dataset.theme);
+  const [settings, showSettings] = useState(false);
   return (
     <header>
-      <div className="brand">
-        <img className="logo" src="/icon.svg" alt="" />
-        InkSpace
+      <div className="project-row">
+        <div className="brand">
+          <img className="logo" src="/icon.svg" alt="" />
+          InkSpace
+        </div>
+        <Button
+          icon={Settings}
+          title="Settings"
+          active={settings}
+          aria-expanded={settings}
+          aria-controls="project-settings"
+          onClick={() => showSettings(!settings)}
+        />
+        {sketch && (
+          <Button
+            title="Close drawer"
+            shortcut={keys.sidebar}
+            icon={X}
+            onClick={toggle}
+          />
+        )}
       </div>
-      {sketch && (
-        <>
+      <div className="project-row project-actions">
+        {sketch && (
           <select
             aria-label="Model revision"
             value={sketch.revision}
@@ -77,45 +96,49 @@ export function ProjectMenu({
               </option>
             ))}
           </select>
-        </>
-      )}
-      {sketch && (
+        )}
+        <Import go={go} fail={fail} compact={!!sketch} />
         <Button
-          title="Close drawer"
-          shortcut={keys.sidebar}
-          icon={X}
-          onClick={toggle}
-        />
-      )}
-      <Devices {...{ fail, clients, online }} />
-      <Import go={go} fail={fail} />
-      <Button
-        title="New blank canvas"
-        icon={Pencil}
-        onClick={async () => {
-          try {
-            await go((await api("blank", "POST", {})).id, true);
-          } catch (error) {
-            fail(error.message);
-          }
-        }}
+          title="New blank canvas"
+          icon={Pencil}
+          onClick={async () => {
+            try {
+              await go((await api("blank", "POST", {})).id, true);
+            } catch (error) {
+              fail(error.message);
+            }
+          }}
+        >
+          {!sketch && "Sketch in 3D"}
+        </Button>
+      </div>
+      <div
+        id="project-settings"
+        role="group"
+        aria-label="Settings"
+        hidden={!settings}
       >
-        {!sketch && "Sketch in 3D"}
-      </Button>
-      <select
-        aria-label="Theme"
-        title="Theme"
-        value={theme}
-        onChange={(e) => {
-          applyTheme(e.target.value);
-          setTheme(e.target.value);
-        }}
-      >
-        {Object.keys(themes).map((name) => (
-          <option key={name}>{name}</option>
-        ))}
-      </select>
-      <Button icon={Keyboard} title="Keyboard shortcuts" onClick={help} />
+        <label>
+          <Palette size={16} /> Theme
+          <select
+            aria-label="Theme"
+            title="Theme"
+            value={theme}
+            onChange={(e) => {
+              applyTheme(e.target.value);
+              setTheme(e.target.value);
+            }}
+          >
+            {Object.keys(themes).map((name) => (
+              <option key={name}>{name}</option>
+            ))}
+          </select>
+        </label>
+        <Devices {...{ fail, clients, online }} />
+        <Button icon={Keyboard} title="Keyboard shortcuts" onClick={help}>
+          Keyboard shortcuts
+        </Button>
+      </div>
     </header>
   );
 }

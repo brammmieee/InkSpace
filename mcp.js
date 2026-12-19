@@ -5,6 +5,7 @@ import { randomUUID } from "node:crypto";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import * as db from "./store.js";
+import { readFileSync } from "node:fs";
 import { origin, server as settings } from "./config/server.js";
 import { limits } from "./config/drawing.js";
 import { reviewSummary } from "./shared/annotations.js";
@@ -108,7 +109,7 @@ export function tools(notify) {
     "view_stroke",
     {
       description:
-        "Original annotated view (latest by default). Optional coordinates in Z-up mm or normalized screen XY.",
+        "Original annotated view (latest by default), followed by an isolated surface close-up when available. Optional coordinates in Z-up mm or normalized screen XY.",
       inputSchema: {
         ...optional,
         stroke: z.uuid().optional(),
@@ -120,6 +121,7 @@ export function tools(notify) {
         a = stroke ? s.strokes.find((x) => x.id === stroke) : s.strokes.at(-1);
       if (!a) throw Error("No matching stroke");
       const { points, view, parts, plane, ...meta } = a;
+      const detail = db.detailPath(s.id, a);
       return {
         content: [
           ...text({
@@ -141,6 +143,15 @@ export function tools(notify) {
             parts: geometry ? parts : undefined,
           }).content,
           { type: "image", mimeType: "image/jpeg", data: db.photo(s.id, a.id) },
+          ...(detail
+            ? [
+                {
+                  type: "image",
+                  mimeType: "image/jpeg",
+                  data: readFileSync(detail, "base64"),
+                },
+              ]
+            : []),
         ],
       };
     },

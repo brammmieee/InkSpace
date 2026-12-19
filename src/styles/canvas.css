@@ -2,13 +2,20 @@ main {
   height: 100%;
 }
 .build {
-  position: fixed;
-  bottom: 12px;
-  left: 50%;
-  transform: translateX(-50%);
-  max-width: min(360px, 94vw);
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--line);
+  font-size: 12px;
   flex-wrap: wrap;
   justify-content: center;
+}
+.build button {
+  padding: 6px;
+}
+.build > span {
+  flex: 1;
 }
 .build span,
 .build-options button:first-child {
@@ -18,12 +25,12 @@ main {
   max-width: 230px;
 }
 .build input {
-  background: none;
-  border: none;
-  padding: 6px;
+  background: var(--deep);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  padding: 7px;
   min-width: 0;
   flex: 1;
-  width: 218px;
   text-overflow: ellipsis;
 }
 .build-options {
@@ -31,6 +38,12 @@ main {
   align-items: center;
   width: 100%;
   justify-content: space-between;
+}
+.build-options button:first-child {
+  min-width: 0;
+}
+.build-options select {
+  flex-shrink: 0;
 }
 .agent-picker {
   width: min(410px, 94vw);
@@ -48,12 +61,10 @@ main {
   justify-content: flex-end;
   margin-top: 12px;
 }
-@media (max-width: 1050px), (pointer: coarse) {
-  .build {
-    bottom: 72px;
-  }
+@media (pointer: coarse) {
+  .build button, .build select,
   .build input {
-    width: 175px;
+    min-height: 40px;
   }
 }
 .settings {

@@ -202,7 +202,13 @@ export function bindInput(viewport) {
     else if (e.code === codes.release && e.shiftKey)
       viewport.drawingPlane.facePlane();
     else if (e.code === codes.release && !e.repeat && !viewport.drag) {
-      releasePending = true;
+      if (!plane.plane && !plane.placing && viewport.meshes.length) {
+        viewport.setTool("plane");
+        plane.planePreset("Face");
+        viewport.update({ hint: "" });
+      } else {
+        releasePending = true;
+      }
       if (viewport.tool === "plane" && plane.plane)
         viewport.update({
           hint: "Drag up or down to offset · tap to release plane",

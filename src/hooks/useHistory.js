@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "../api.js";
+import { surfaceDetail } from "../scene/surfaceDetail.js";
 
 // One chronological history for local visibility changes and persisted ink.
 // Serialize writes: every request needs the version returned by the preceding one.
@@ -11,7 +12,7 @@ export function useHistory(ref, sketch, busy, fail) {
     [save, setSave] = useState("Saved");
   const version = useRef(sketch.version),
     queue = useRef(Promise.resolve());
-  function persist(next, notes, imageId, image) {
+  function persist(next, notes, imageId, image, detailImage) {
     setStrokes(next);
     setAnnotations(notes);
     setSave("Saving…");
@@ -23,6 +24,7 @@ export function useHistory(ref, sketch, busy, fail) {
         annotations: notes,
         imageId,
         image,
+        detailImage,
       });
       version.current = data.version;
       busy.version = data.version;
@@ -44,13 +46,26 @@ export function useHistory(ref, sketch, busy, fail) {
     undoStack.current.push(entry);
     redoStack.current = [];
   }
-  function change(next, id, notes = ref.current.annotations) {
+  function change(next, id, notes = ref.current.annotations, normals) {
     const engine = ref.current;
     record({ strokes: engine.strokes, annotations: engine.annotations });
     engine.strokes = next;
     engine.annotations = notes;
     engine.paint();
-    persist(next, notes, id, id ? engine.snapshot() : undefined);
+    let detail;
+    if (normals?.length) {
+      try {
+        detail = surfaceDetail(
+          engine,
+          next.find((s) => s.id === id),
+          normals,
+        );
+      } catch (error) {
+        console.warn("Could not capture surface detail", error);
+      }
+    }
+    // The original camera render restores the canvas before the next frame.
+    persist(next, notes, id, id ? engine.snapshot() : undefined, detail);
   }
   function travel(from, to) {
     if (!from.current.length) return;

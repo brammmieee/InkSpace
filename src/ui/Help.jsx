@@ -51,6 +51,7 @@ export function Help({ close }) {
             `${keys.sidebar} or ${keys.sidebarAlt} · ${toolKeys.plane} or ${keys.planeAlt}`,
             "Toggle sidebar / 3D plane pencil",
           ],
+          [keys.release, "Pick a face when no plane is set"],
           [`Shift + ${keys.release}`, "Look at plane"],
           [`${toolKeys.plane} then tap`, "Set fresh plane depth"],
           [`Hold ${keys.release} + drag ↕`, "Adjust plane offset"],

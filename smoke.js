@@ -64,6 +64,17 @@ try {
   page.on("console", (m) => {
     if (m.type() === "error") console.error(m.text().slice(0, 160));
   });
+  const linked = {
+    local: true,
+    agent: "OpenCode",
+    link: { id: "fixture", title: "Test" },
+  };
+  const builds = [];
+  await page.route("**/api/build", (route) => route.fulfill({ json: linked }));
+  await page.route("**/api/build/start", (route) => {
+    builds.push(route.request().postDataJSON());
+    return route.fulfill({ json: linked });
+  });
   await page.goto(url);
   const button = (title) => page.locator(`button[title="${title}"]`);
   const ready = 'button[title="Drawing palette"]:enabled';
@@ -75,8 +86,38 @@ try {
   assert.equal(await page.locator(".palette").count(), 0);
   await page.keyboard.press("n");
   await page.waitForSelector("aside");
+  const checkBuild = async (browserPage) => {
+    const row = browserPage.locator("aside .build");
+    await row.waitFor();
+    assert(await row.evaluate((el) => el.scrollWidth <= el.clientWidth));
+  };
+  await checkBuild(page);
+  const send = async (action) => {
+    await Promise.all([page.waitForResponse("**/api/build/start"), action()]);
+  };
+  await send(() => page.keyboard.press("Control+Enter"));
+  await page.getByLabel("Build instructions").fill("sidebar test");
+  await checkBuild(page);
+  await button("Close drawer").click();
+  assert.equal(await page.locator(".build").count(), 0);
+  await send(() => page.keyboard.press("Control+Enter"));
+  await button("Toggle sidebar").click();
+  assert.equal(
+    await page.getByLabel("Build instructions").inputValue(),
+    "sidebar test",
+  );
+  await send(() =>
+    page.getByRole("button", { name: "Build", exact: true }).click(),
+  );
+  assert.deepEqual(
+    builds.map((b) => b.instruction),
+    ["", "sidebar test", "sidebar test"],
+  );
   for (const name of ["Drawing", "Camera", "Outliner", "Review"]) {
-    const section = button("Toggle " + name);
+    const section = page.getByRole("button", {
+      name: "Toggle " + name,
+      exact: true,
+    });
     await section.click();
     assert.equal(await section.getAttribute("aria-expanded"), "false");
     await section.click();
@@ -173,6 +214,8 @@ try {
   const result = await call("view_stroke", { geometry: true });
   assert(JSON.parse(result[0].text).points.length > 2);
   assert.equal(result[1].type, "image");
+  assert.equal(result[2].mimeType, "image/jpeg");
+  assert.notEqual(result[1].data, result[2].data);
   const visible = async () =>
     parseInt(await page.locator("footer").innerText());
   const total = await visible();
@@ -215,6 +258,9 @@ try {
   const plane = db.get(id).strokes[1];
   assert.equal(plane.mode, "plane");
   assert.equal(plane.anchored.length, 2);
+  const planeView = await call("view_stroke", { stroke: plane.id });
+  assert.equal(planeView[1].mimeType, "image/jpeg");
+  assert.equal(planeView.length, 2);
   await page.keyboard.press("Tab");
   await saved(() => draw(485, 434, 480, 402));
   assert.notDeepEqual(db.get(id).strokes[1].points, plane.points);
@@ -250,11 +296,16 @@ try {
   assert.equal((await read()).strokes.length, 4);
   const second = await b.newPage();
   await second.goto(url);
+  assert.equal(await button("Devices").isVisible(), false);
+  await button("Settings").click();
+  await page.getByLabel("Theme", { exact: true }).waitFor();
+  await button("Keyboard shortcuts").waitFor();
   await button("Devices").click();
   await page.waitForFunction(
     () => document.querySelectorAll(".device").length === 2,
   );
   await button("Close devices").click();
+  await button("Settings").click();
   await second.waitForSelector(ready);
   await second.keyboard.press("n");
   await saved(() => button("Delete stroke").last().click());
@@ -302,6 +353,13 @@ try {
   const a = db.get(id).strokes.at(-1);
   assert.equal(a.plane.offsetMm, 40);
   await page.keyboard.press("f");
+  await page.keyboard.press("w");
+  await page.keyboard.press("f");
+  await page.getByText("Pick a face", { exact: true }).waitFor();
+  await page.keyboard.press("Escape");
+  await page
+    .getByText("Pick a face", { exact: true })
+    .waitFor({ state: "hidden" });
   await page.keyboard.press("q");
   await button("Recall drawing view").last().click();
   await page.locator(".stage.plane").waitFor();
@@ -312,6 +370,15 @@ try {
   assert(a.points.every((p) => Math.abs(p[1] - a.view.target[1]) < 1e-6));
   await button("Reset view").click();
   const beforeDepth = db.get(id).version;
+  await page.keyboard.press("f");
+  await page.keyboard.press("f");
+  await page.mouse.click(565, 442);
+  await button("Plane settings").click();
+  assert.equal(
+    await button("Plane: Face").getAttribute("aria-pressed"),
+    "true",
+  );
+  await page.keyboard.press("Escape");
   await page.keyboard.press("a");
   await page.mouse.click(565, 442);
   await page.keyboard.down("f");
@@ -386,6 +453,7 @@ try {
   );
   await tap("Done");
   await tap("Toggle sidebar");
+  await checkBuild(phone);
   await tap("Use View");
   await phone.locator("aside").waitFor({ state: "hidden" });
   const mobile = await phone.context().newCDPSession(phone);

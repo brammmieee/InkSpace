@@ -7,7 +7,7 @@ import { Button } from "./ui/controls.jsx";
 import { Help } from "./ui/Help.jsx";
 import { ProjectMenu } from "./ui/ProjectMenu.jsx";
 import { Workspace } from "./Workspace.jsx";
-import { Build } from "./ui/Build.jsx";
+import { useBuild } from "./ui/Build.jsx";
 
 export function App() {
   const [clients, setClients] = useState([]);
@@ -110,6 +110,7 @@ export function App() {
       window.removeEventListener("beforeunload", leave);
     };
   }, []);
+  const build = useBuild({ sketch, project, busy, go, fail });
   const other = project?.sketches.findLast(
     (s) => s.revision !== sketch?.revision,
   );
@@ -124,6 +125,7 @@ export function App() {
       {sketch ? (
         <Workspace
           key={sketch.id}
+          build={build}
           menu={
             <ProjectMenu
               {...{ project, sketch, go, online, fail, clients }}
@@ -156,7 +158,7 @@ export function App() {
             : "Opening workspace…"}
         </div>
       )}
-      {sketch && <Build {...{ sketch, project, busy, go, fail, side }} />}
+      {build.dialog}
       {error && (
         <div className="error">
           {error}

@@ -20,17 +20,44 @@ test("builds pin a saved sketch and session; only explicit acceptance activates 
     next();
   });
   const source = db.blank();
+  const mark = {
+    id: crypto.randomUUID(),
+    mode: "surface",
+    color: "#70f4ce",
+    width: 4,
+    view: {
+      eye: [0, 0, 1],
+      target: [0, 0, 0],
+      ortho: false,
+      zoom: 1,
+      aspect: 1,
+      hidden: [],
+    },
+    points: [[0, 0, 0]],
+    parts: ["panel"],
+    breaks: [],
+  };
+  const version = db.save(source, {
+    version: 0,
+    strokes: [mark, { ...mark, id: crypto.randomUUID() }],
+    imageId: mark.id,
+    image: "data:image/jpeg;base64,YQ==",
+    detailImage: "data:image/jpeg;base64,Yg==",
+  });
   let task;
   registerBuild(app, () => {}, {
     name: "Fixture",
     connect: async (id) => ({ id, title: "Test" }),
     build: async (id, request) => {
       assert.equal(id, "chosen");
-      assert.equal(
-        JSON.parse(fs.readFileSync(path.join(request.folder, "sketch.json")))
-          .id,
-        source,
+      const snapshot = JSON.parse(
+        fs.readFileSync(path.join(request.folder, "sketch.json")),
       );
+      assert.equal(snapshot.id, source);
+      const [current, legacy] = snapshot.strokes;
+      assert.equal(fs.readFileSync(current.image, "utf8"), "a");
+      assert.equal(fs.readFileSync(current.detailImage, "utf8"), "b");
+      assert.equal(legacy.detailImage, undefined);
       task = { ...Promise.withResolvers(), ...request };
       return { done: task.promise, stop: () => task.resolve() };
     },
@@ -53,7 +80,7 @@ test("builds pin a saved sketch and session; only explicit acceptance activates 
   const get = async () => (await (await fetch(url)).json()).job;
   const data = {
     id: "chosen",
-    version: 0,
+    version,
     sketch: source,
     instruction: "Model",
     engine: "Sculta",
@@ -62,7 +89,7 @@ test("builds pin a saved sketch and session; only explicit acceptance activates 
   assert.equal((await post("link", data)).status, 200);
   assert.equal((await post("start", data, "wifi")).status, 403);
   assert.equal((await post("start", { ...data, id: "other" })).status, 400);
-  assert.equal((await post("start", { ...data, version: 1 })).status, 400);
+  assert.equal((await post("start", { ...data, version: 0 })).status, 400);
   for (const action of ["reject", "accept"]) {
     assert.equal((await post("start", data)).status, 200);
     assert.equal((await post("start", data)).status, 400);

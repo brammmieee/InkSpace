@@ -22,7 +22,7 @@ local.post("/mcp", express.json({ limit: server.jsonLimit }), (req, res) =>
   mcp(req, res, presence.notify),
 );
 local.all("/mcp", (_, res) => res.sendStatus(405));
-for (const network of networks) registerPairing(local, viewer, network);
+registerPairing(local, viewer, networks);
 local.use(viewer);
 local.use(requestError);
 export const listener = local.listen(server.port, server.loopback, () =>

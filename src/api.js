@@ -1,4 +1,4 @@
-import { transports } from "../config/sharing.js";
+import { pairingPath } from "../config/sharing.js";
 
 export async function api(path, method = "GET", body) {
   const file = body instanceof File;
@@ -6,7 +6,7 @@ export async function api(path, method = "GET", body) {
     method,
     headers: path.startsWith("build/")
       ? { "X-InkSpace-Build": "1", "Content-Type": "application/json" }
-      : Object.hasOwn(transports, path)
+      : path === pairingPath
         ? { "X-Markup-Pair": "1" }
         : body
           ? { "Content-Type": file ? "model/gltf-binary" : "application/json" }

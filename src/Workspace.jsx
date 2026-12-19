@@ -25,6 +25,7 @@ const initial = {
 };
 export function Workspace({
   menu,
+  build,
   toggle,
   online,
   project,
@@ -137,7 +138,19 @@ export function Workspace({
           {!ui.ready && <div className="loading">Loading geometry…</div>}
           {!side && (
             <div className="project-dock dock">
-              {save !== "Saved" && <small>{save}</small>}
+              {save !== "Saved" ? (
+                <small>{save}</small>
+              ) : (
+                build.state && (
+                  <small>
+                    {build.state === "running"
+                      ? "Building…"
+                      : build.state === "ready"
+                        ? "Review build"
+                        : "Check build"}
+                  </small>
+                )
+              )}
               <Button
                 title="Toggle sidebar"
                 shortcut={keys.sidebar}
@@ -180,6 +193,7 @@ export function Workspace({
       {side && (
         <aside>
           {menu}
+          {build.controls}
           <ViewControls {...{ ui, engine, compare, open, toggle }} />
           <Outliner {...ui} engine={engine} />
           <SketchPanel

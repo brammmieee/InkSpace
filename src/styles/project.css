@@ -1,5 +1,6 @@
 header {
-  flex-wrap: wrap;
+  flex-direction: column;
+  align-items: stretch;
   background: var(--inset);
   padding: 9px;
   gap: 6px;
@@ -20,8 +21,52 @@ header {
   width: 30px;
   height: 30px;
 }
-aside header select {
-  max-width: 118px;
+.project-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.project-actions select {
+  flex: 1;
+  min-width: 0;
+  max-width: none;
+  text-overflow: ellipsis;
+}
+.project-row > button,
+.project-row select {
+  min-width: 31px;
+  min-height: 31px;
+}
+.project-actions button {
+  background: var(--deep);
+}
+#project-settings:not([hidden]) {
+  display: grid;
+  gap: 3px;
+  padding-top: 6px;
+  border-top: 1px solid var(--line);
+}
+#project-settings > label,
+#project-settings > button {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 9px;
+  min-height: 32px;
+  font-size: 12px;
+  padding: 4px 7px;
+}
+#project-settings select {
+  margin-left: auto;
+  max-width: 60%;
+}
+@media (pointer: coarse) {
+  .project-row > button,
+  .project-row select,
+  #project-settings > button {
+    min-height: 40px;
+    min-width: 40px;
+  }
 }
 header button,
 header select {

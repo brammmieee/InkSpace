@@ -3,30 +3,33 @@ import { X, Smartphone } from "lucide-react";
 import { api } from "../api.js";
 import { clientId, standalone, installApp } from "../pwa.js";
 import { Button } from "./controls.jsx";
-import { transports, pairingMinutes } from "../../config/sharing.js";
+import { pairingPath, pairingMinutes } from "../../config/sharing.js";
 
 export function Devices({ fail, clients, online }) {
   const [visible, show] = useState(false);
-  const [pair, setPair] = useState(null);
-  const [networks, setNetworks] = useState({});
+  const [codes, setCodes] = useState([]);
+  const [index, select] = useState(0);
+  const pair = codes[index];
+  const [sharing, setSharing] = useState(null);
+  const [pending, wait] = useState(false);
   const [instructions, setInstructions] = useState(false);
   useEffect(() => {
     if (visible && location.hostname === "127.0.0.1")
-      for (const path of Object.keys(transports))
-        api(path)
-          .then(({ running }) => {
-            if (running !== null)
-              setNetworks((old) => ({ ...old, [path]: running }));
-          })
-          .catch((e) => fail(e.message));
+      api(pairingPath)
+        .then(setSharing)
+        .catch((e) => fail(e.message));
   }, [visible, fail]);
-  async function start(path, stop = false) {
+  async function start(stop = false) {
+    wait(true);
     try {
-      const info = await api(path, stop ? "DELETE" : "POST");
-      setPair(stop ? null : { ...info, path });
-      setNetworks((old) => ({ ...old, [path]: !stop }));
+      const info = await api(pairingPath, stop ? "DELETE" : "POST");
+      select(0);
+      setCodes(info.codes || []);
+      setSharing({ configured: true, running: !stop });
     } catch (e) {
       fail(e.message);
+    } finally {
+      wait(false);
     }
   }
   return (
@@ -39,7 +42,7 @@ export function Devices({ fail, clients, online }) {
           className="shade"
           onClick={() => {
             show(false);
-            setPair(null);
+            setCodes([]);
           }}
         >
           <article className="pair" onClick={(e) => e.stopPropagation()}>
@@ -51,7 +54,7 @@ export function Devices({ fail, clients, online }) {
                 icon={X}
                 onClick={() => {
                   show(false);
-                  setPair(null);
+                  setCodes([]);
                 }}
               />
             </h3>
@@ -61,7 +64,9 @@ export function Devices({ fail, clients, online }) {
                   {client.platform}
                   {client.id === clientId ? " · This window" : ""}
                 </span>
-                <small>{transports[client.network]?.label ?? "Laptop"}</small>
+                <small>
+                  {client.network === "local" ? "Computer" : "Paired"}
+                </small>
                 <strong>{client.pwa ? "PWA" : "Browser"}</strong>
               </div>
             ))}
@@ -81,41 +86,56 @@ export function Devices({ fail, clients, online }) {
                 screen.
               </p>
             )}
-            {Object.keys(transports).map((path) => {
-              if (!(path in networks)) return null;
-              const label = transports[path].label;
-              return (
-                <div key={path} className="network">
+            {sharing?.configured && (
+              <div className="network">
+                <Button
+                  icon={Smartphone}
+                  title="Pair device"
+                  disabled={pending}
+                  onClick={() => start()}
+                >
+                  {pair ? "New QR code" : "Pair device"}
+                </Button>
+                {sharing.running && (
                   <Button
-                    icon={Smartphone}
-                    title={`Pair via ${label}`}
-                    onClick={() => start(path)}
+                    title="Stop sharing"
+                    disabled={pending}
+                    onClick={() => start(true)}
                   >
-                    Pair via {label}
+                    Stop sharing
                   </Button>
-                  {networks[path] && (
-                    <Button
-                      title={`Stop ${label}`}
-                      onClick={() => start(path, true)}
-                    >
-                      Stop {label}
-                    </Button>
-                  )}
-                </div>
-              );
-            })}
+                )}
+              </div>
+            )}
+            {sharing && !sharing.configured && (
+              <p>
+                Set up a private address and HTTPS certificate on this computer
+                to pair devices.
+              </p>
+            )}
             {pair && (
               <>
                 <p>
-                  Install the trusted {transports[pair.path].label} certificate
-                  first. Scan within {pairingMinutes} minutes to grant editing
-                  access.
+                  Trust this computer’s certificate first. Scan within{" "}
+                  {pairingMinutes} minutes to grant editing access.
                 </p>
                 <img src={pair.qr} alt="Single-use pairing code" />
-                <p>
-                  {pair.origin} · Sharing stays on until stopped or the service
-                  restarts.
-                </p>
+                {codes.length > 1 ? (
+                  <select
+                    aria-label="Pairing address"
+                    value={index}
+                    onChange={(e) => select(Number(e.target.value))}
+                  >
+                    {codes.map(({ origin }, i) => (
+                      <option key={origin} value={i}>
+                        {origin}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <p>{pair.origin}</p>
+                )}
+                <p>Sharing stays on until stopped or the service restarts.</p>
               </>
             )}
           </article>

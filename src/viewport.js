@@ -503,6 +503,15 @@ export class Viewport {
       )
         s.breaks.push(n);
       d.gap = false;
+      if (s.mode === "surface" && hit.face) {
+        const normal = hit.face.normal
+          .clone()
+          .applyNormalMatrix(
+            new T.Matrix3().getNormalMatrix(hit.object.matrixWorld),
+          );
+        if (normal.dot(this.ray.ray.direction) > 0) normal.negate();
+        (d.normals ??= []).push(normal);
+      }
       d.depth = hit.distance;
       point = hit.point.toArray();
     }
@@ -576,7 +585,7 @@ export class Viewport {
     this.drag = null;
     this.choose(s.id);
     // History records the previous strokes before painting and capturing this edit.
-    this.commit(next, s.id);
+    this.commit(next, s.id, this.annotations, d.normals);
   }
   beginEdit(xy, keyboard = false, rotate = false) {
     let best = keyboard ? Infinity : input.editRadiusPx,

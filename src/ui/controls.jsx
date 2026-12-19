@@ -122,7 +122,7 @@ export function DrawerSection({
       <button
         className="section-toggle"
         aria-expanded={!collapsed}
-        title={`Toggle ${name}`}
+        aria-label={`Toggle ${name}`}
         onClick={() => {
           setCollapsed(!collapsed);
           localStorage.setItem(key, String(!collapsed));

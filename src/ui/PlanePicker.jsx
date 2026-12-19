@@ -39,7 +39,7 @@ export function PlanePicker({ ui, engine, at, close }) {
         <Button
           title="Release plane (F)"
           icon={WandSparkles}
-          shortcut={keys.release}
+          shortcut={kind !== "Auto" ? keys.release : undefined}
           active={kind === "Auto"}
           onClick={() => choose("Auto")}
         >
@@ -58,6 +58,11 @@ export function PlanePicker({ ui, engine, at, close }) {
           >
             {Icon ? <Icon size={icons.palette} /> : <strong>{value}</strong>}
             {label}
+            {value === "Face" &&
+              kind === "Auto" &&
+              engine.meshes.length > 0 && (
+                <span className="keycap">{keys.release}</span>
+              )}
           </button>
         ))}
       </div>

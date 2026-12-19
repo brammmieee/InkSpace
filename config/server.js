@@ -15,18 +15,14 @@ export const host = `${server.loopback}:${server.port}`;
 export const origin = `http://${host}`;
 export const networks = [
   {
-    name: "netbird",
-    address: process.env.MARKUP_NETBIRD_IP,
-    directory: process.env.MARKUP_NETBIRD_TLS_DIR,
-    prefix: 16,
-  },
-  {
-    name: "wifi",
     address: process.env.MARKUP_WIFI_IP,
     directory: process.env.MARKUP_TLS_DIR,
-    prefix: 24,
   },
-];
+  {
+    address: process.env.MARKUP_EXTRA_IP,
+    directory: process.env.MARKUP_EXTRA_TLS_DIR,
+  },
+].filter(({ address, directory }) => address && directory);
 export const sharing = {
   port: Number(process.env.MARKUP_HTTPS_PORT || 4318),
   sessionMs: 30 * 24 * 60 * 60 * 1000,

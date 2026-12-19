@@ -15,6 +15,10 @@ aside .viewControls button {
   gap: 3px;
   background: #ffffff05;
 }
+aside .drawer-tools button:has(.keycap) {
+  gap: 2px;
+  padding-inline: 4px;
+}
 .drawer-tools svg,
 .viewControls svg {
   width: 14px;
@@ -151,13 +155,6 @@ aside footer {
 }
 .filter-row input {
   min-width: 0;
-}
-aside header {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
-}
-aside header select {
-  max-width: 116px;
 }
 aside .logo {
   flex-shrink: 0;

@@ -2,7 +2,8 @@ import React, { useEffect, useRef, useState } from "react";
 import { Sparkles, X } from "lucide-react";
 import { api } from "../api.js";
 
-export function Build({ sketch, project, busy, go, fail, side }) {
+// Keep the draft and shortcut alive while the drawer is closed or a preview loads.
+export function useBuild({ sketch, project, busy, go, fail }) {
   const [status, set] = useState(null),
     [picker, pick] = useState(null),
     [open, expand] = useState(false);
@@ -14,6 +15,7 @@ export function Build({ sketch, project, busy, go, fail, side }) {
   const { job, link, agent, local, remote } = status || {};
   useEffect(() => {
     const n = ++generation.current;
+    if (!project) return;
     api("build")
       .then((data) => {
         if (generation.current === n) set(data);
@@ -21,7 +23,7 @@ export function Build({ sketch, project, busy, go, fail, side }) {
       .catch((e) => fail(e.message));
   }, [project]);
   useEffect(() => {
-    if (job?.state !== "ready" || seen.current === job.id) return;
+    if (!sketch || job?.state !== "ready" || seen.current === job.id) return;
     seen.current = job.id;
     if (
       sketch.id === job.source &&
@@ -91,11 +93,12 @@ export function Build({ sketch, project, busy, go, fail, side }) {
         e.key !== "Enter" ||
         !(e.ctrlKey || e.metaKey) ||
         e.repeat ||
+        !sketch ||
         job ||
         picker ||
         pending ||
-        side ||
-        !status
+        (!local && !remote) ||
+        document.querySelector(".shade")
       )
         return;
       if (
@@ -109,86 +112,85 @@ export function Build({ sketch, project, busy, go, fail, side }) {
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
   });
-  if (!status || side || (!local && !remote)) return null;
+  if (!sketch || (!local && !remote)) return {};
   const label = link
     ? `${agent} · ${link.title} · ${link.id.slice(-6)}`
     : `Connect ${agent}`;
-  if (picker)
-    return (
-      <div className="shade">
-        <article
-          className="agent-picker"
-          role="dialog"
-          aria-label="Connect agent"
+  const dialog = picker && (
+    <div className="shade">
+      <article
+        className="agent-picker"
+        role="dialog"
+        aria-label="Connect agent"
+      >
+        <h3>
+          {agent} session <span className="spacer" />
+          <button title="Close session picker" onClick={() => pick(null)}>
+            <X size={16} />
+          </button>
+        </h3>
+        <small>{picker.workspace}</small>
+        <select
+          aria-label="Agent session"
+          value={picker.id}
+          onChange={(e) => pick({ ...picker, id: e.target.value })}
         >
-          <h3>
-            {agent} session <span className="spacer" />
-            <button title="Close session picker" onClick={() => pick(null)}>
-              <X size={16} />
-            </button>
-          </h3>
-          <small>{picker.workspace}</small>
-          <select
-            aria-label="Agent session"
-            value={picker.id}
-            onChange={(e) => pick({ ...picker, id: e.target.value })}
-          >
-            <option value="new">New dedicated session</option>
-            {link && !picker.sessions.some((s) => s.id === link.id) && (
-              <option value={link.id}>{label}</option>
-            )}
-            {picker.sessions.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.title} · {s.id.slice(-6)}
-              </option>
-            ))}
-          </select>
-          <p>
-            Build sends your request to this session with access to the saved
-            sketch, views and model. The agent can run tools with your
-            permissions.
-          </p>
-          <label>
-            <input
-              type="checkbox"
-              checked={picker.remote}
-              onChange={(e) => pick({ ...picker, remote: e.target.checked })}
-            />{" "}
-            Allow all paired devices to run the agent until restart
-          </label>
-          <footer>
-            {link && (
-              <button
-                disabled={pending}
-                onClick={() =>
-                  run(async () => {
-                    await post("link", { id: null });
-                    pick(null);
-                  })
-                }
-              >
-                Disconnect
-              </button>
-            )}
+          <option value="new">New dedicated session</option>
+          {link && !picker.sessions.some((s) => s.id === link.id) && (
+            <option value={link.id}>{label}</option>
+          )}
+          {picker.sessions.map((s) => (
+            <option key={s.id} value={s.id}>
+              {s.title} · {s.id.slice(-6)}
+            </option>
+          ))}
+        </select>
+        <p>
+          Build sends your request to this session with access to the saved
+          sketch, views and model. The agent can run tools with your
+          permissions.
+        </p>
+        <label>
+          <input
+            type="checkbox"
+            checked={picker.remote}
+            onChange={(e) => pick({ ...picker, remote: e.target.checked })}
+          />{" "}
+          Allow all paired devices to run the agent until restart
+        </label>
+        <footer>
+          {link && (
             <button
-              className="active"
               disabled={pending}
               onClick={() =>
                 run(async () => {
-                  await post("link", { id: picker.id, remote: picker.remote });
+                  await post("link", { id: null });
                   pick(null);
-                  expand(true);
                 })
               }
             >
-              Connect
+              Disconnect
             </button>
-          </footer>
-        </article>
-      </div>
-    );
-  return (
-    <div className="build dock" aria-live="polite">
+          )}
+          <button
+            className="active"
+            disabled={pending}
+            onClick={() =>
+              run(async () => {
+                await post("link", { id: picker.id, remote: picker.remote });
+                pick(null);
+                expand(true);
+              })
+            }
+          >
+            Connect
+          </button>
+        </footer>
+      </article>
+    </div>
+  );
+  const controls = (
+    <div className="build" role="group" aria-label="Build" aria-live="polite">
       {job?.state === "running" ? (
         <>
           <span title={label}>Building · {link?.title}</span>
@@ -276,4 +278,5 @@ export function Build({ sketch, project, busy, go, fail, side }) {
       )}
     </div>
   );
+  return { controls, dialog, state: job?.state };
 }
