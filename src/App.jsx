@@ -8,6 +8,7 @@ import { Help } from "./ui/Help.jsx";
 import { ProjectMenu } from "./ui/ProjectMenu.jsx";
 import { Workspace } from "./Workspace.jsx";
 import { useBuild } from "./ui/Build.jsx";
+import { useAppUpdate } from "./hooks/useAppUpdate.js";
 
 export function App() {
   const [clients, setClients] = useState([]);
@@ -111,6 +112,7 @@ export function App() {
     };
   }, []);
   const build = useBuild({ sketch, project, busy, go, fail });
+  const update = useAppUpdate(busy, build.hasDraft, fail);
   const other = project?.sketches.findLast(
     (s) => s.revision !== sketch?.revision,
   );
@@ -118,7 +120,8 @@ export function App() {
     <div className="app">
       {project && !sketch && (
         <ProjectMenu
-          {...{ project, sketch, go, online, fail, clients }}
+          access={build.access}
+          {...{ project, sketch, go, online, fail, clients, update }}
           help={() => showHelp(true)}
         />
       )}
@@ -126,9 +129,11 @@ export function App() {
         <Workspace
           key={sketch.id}
           build={build}
+          updateAvailable={update.available}
           menu={
             <ProjectMenu
-              {...{ project, sketch, go, online, fail, clients }}
+              access={build.access}
+              {...{ project, sketch, go, online, fail, clients, update }}
               toggle={() => toggle(false)}
               help={() => showHelp(true)}
             />
@@ -154,7 +159,7 @@ export function App() {
       ) : (
         <div className="loading">
           {project
-            ? "Start a 3D sketch or import a GLB."
+            ? "Start a 3D sketch or import a GLB or URDF assembly."
             : "Opening workspace…"}
         </div>
       )}

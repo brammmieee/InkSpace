@@ -36,6 +36,9 @@
     bottom: 54px;
     right: 4px;
   }
+  .project-dock:has([aria-expanded="true"]) small {
+    display: none;
+  }
   .planePicker button,
   .planePicker input {
     min-height: 40px;
@@ -77,7 +80,6 @@
   }
   :root {
     --palette-height: 204px;
-    --plane-height: 236px;
   }
   .palette .keycap {
     display: none;

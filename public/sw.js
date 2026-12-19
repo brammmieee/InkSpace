@@ -1,8 +1,14 @@
 // Keep project data on the host. A disconnected app must never imply edits saved.
+self.addEventListener("install", (event) =>
+  event.waitUntil(self.skipWaiting()),
+);
+self.addEventListener("activate", (event) =>
+  event.waitUntil(self.clients.claim()),
+);
 self.addEventListener("fetch", (event) => {
   if (event.request.mode !== "navigate") return;
   event.respondWith(
-    fetch(event.request).catch(
+    fetch(event.request, { cache: "no-store" }).catch(
       () =>
         new Response(
           `<!doctype html><meta name="viewport" content="width=device-width">

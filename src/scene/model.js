@@ -2,6 +2,7 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { acceleratedRaycast, computeBoundsTree } from "three-mesh-bvh";
 import { scene } from "../../config/scene.js";
 import { api } from "../api.js";
+import { assemblyMotions } from "./motion.js";
 export async function loadModel(revision) {
   const [gltf, metadata] = await Promise.all([
     new GLTFLoader().loadAsync(`/api/model/${revision}`),
@@ -34,5 +35,11 @@ export async function loadModel(revision) {
   });
   if (!meshes.length) throw Error("No mesh bodies in this model");
   const byId = new Map(meshes.map((m) => [m.userData.info.id, m]));
-  return { model: gltf.scene, meshes, hidden, byId };
+  return {
+    model: gltf.scene,
+    meshes,
+    hidden,
+    byId,
+    motions: assemblyMotions(gltf.scene, gltf.animations),
+  };
 }

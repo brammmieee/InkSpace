@@ -1,6 +1,17 @@
 import { keys } from "../../config/shortcuts.js";
-import React, { useRef, useState } from "react";
-import { Pencil, Keyboard, Upload, X, Settings, Palette } from "lucide-react";
+import React, { useEffect, useRef, useState } from "react";
+import {
+  Pencil,
+  Keyboard,
+  Upload,
+  X,
+  Settings,
+  Palette,
+  RefreshCw,
+  Maximize,
+  Minimize,
+  RotateCw,
+} from "lucide-react";
 import { api } from "../api.js";
 import { Button } from "./controls.jsx";
 import { Devices } from "./Devices.jsx";
@@ -13,12 +24,19 @@ function Import({ go, fail, compact }) {
       <input
         ref={ref}
         type="file"
-        accept=".glb"
+        accept=".glb,.urdf,.stl"
+        multiple
         hidden
         onChange={async (e) => {
-          const file = e.target.files[0];
-          if (!file) return;
+          const files = Array.from(e.target.files);
+          if (!files.length) return;
           try {
+            const file =
+              files.length === 1 && /\.glb$/i.test(files[0].name)
+                ? files[0]
+                : await (
+                    await import("../scene/urdf.js")
+                  ).importAssembly(files);
             const { id } = await api(
               `revision?name=${encodeURIComponent(file.name.replace(/\.glb$/i, ""))}`,
               "POST",
@@ -34,10 +52,10 @@ function Import({ go, fail, compact }) {
       />
       <Button
         icon={Upload}
-        title="Import GLB revision"
+        title="Import GLB or URDF with STL files"
         onClick={() => ref.current.click()}
       >
-        {!compact && "Import GLB"}
+        {!compact && "Import GLB / URDF"}
       </Button>
     </>
   );
@@ -51,9 +69,17 @@ export function ProjectMenu({
   toggle,
   help,
   clients,
+  access,
+  update,
 }) {
   const [theme, setTheme] = useState(document.documentElement.dataset.theme);
   const [settings, showSettings] = useState(false);
+  const [fullscreen, setFullscreen] = useState(!!document.fullscreenElement);
+  useEffect(() => {
+    const sync = () => setFullscreen(!!document.fullscreenElement);
+    document.addEventListener("fullscreenchange", sync);
+    return () => document.removeEventListener("fullscreenchange", sync);
+  }, []);
   return (
     <header>
       <div className="project-row">
@@ -64,6 +90,7 @@ export function ProjectMenu({
         <Button
           icon={Settings}
           title="Settings"
+          data-update={update.available || undefined}
           active={settings}
           aria-expanded={settings}
           aria-controls="project-settings"
@@ -134,10 +161,47 @@ export function ProjectMenu({
             ))}
           </select>
         </label>
-        <Devices {...{ fail, clients, online }} />
+        <Devices {...{ fail, clients, online, access }} />
+        {document.fullscreenEnabled && (
+          <Button
+            icon={fullscreen ? Minimize : Maximize}
+            title={fullscreen ? "Exit full screen" : "Full screen"}
+            onClick={async () => {
+              try {
+                if (document.fullscreenElement) await document.exitFullscreen();
+                else
+                  await document.documentElement.requestFullscreen({
+                    navigationUI: "hide",
+                  });
+              } catch (error) {
+                fail(error.message);
+              }
+            }}
+          >
+            {fullscreen ? "Exit full screen" : "Full screen"}
+          </Button>
+        )}
         <Button icon={Keyboard} title="Keyboard shortcuts" onClick={help}>
           Keyboard shortcuts
         </Button>
+        <Button
+          icon={RefreshCw}
+          title={update.available ? "Reload to update" : "Check for updates"}
+          active={update.available}
+          onClick={update.action}
+        >
+          {update.available ? "Reload to update" : "Check for updates"}
+        </Button>
+        {update.status && <small role="status">{update.status}</small>}
+        {!update.available && (
+          <Button
+            icon={RotateCw}
+            title="Reload InkSpace"
+            onClick={update.reload}
+          >
+            Reload InkSpace
+          </Button>
+        )}
       </div>
     </header>
   );

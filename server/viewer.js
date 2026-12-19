@@ -10,7 +10,7 @@ export function requestError(err, req, res, next) {
   res.status(400).json({ error: err.message.slice(0, server.errorLength) });
 }
 
-export function createViewer({ subscribe, notify }) {
+export function createViewer({ subscribe, notify }, pairings) {
   const app = express();
   app.use((req, res, next) => {
     res.set("Cross-Origin-Resource-Policy", "same-origin");
@@ -21,7 +21,7 @@ export function createViewer({ subscribe, notify }) {
     next();
   });
   app.use(express.json({ limit: server.jsonLimit }));
-  registerBuild(app, notify);
+  registerBuild(app, notify, undefined, pairings);
   app.get("/events", subscribe);
   app.get("/api/project", (_, res) => res.json(db.catalog()));
   app.get("/api/model/:id", (req, res) => res.sendFile(db.glb(req.params.id)));

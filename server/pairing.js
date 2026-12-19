@@ -1,6 +1,6 @@
 import express from "express";
 import { createServer } from "node:https";
-import { randomBytes, X509Certificate } from "node:crypto";
+import { randomBytes, randomUUID, X509Certificate } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { BlockList, createServer as createListener, isIPv4 } from "node:net";
@@ -33,13 +33,12 @@ export function privatePeers(address, interfaces = networkInterfaces()) {
   return peers;
 }
 
-export function registerPairing(local, viewer, networks) {
+export function registerPairing(local, viewer, networks, sessions, notify) {
   const path = `/api/${pairingPath}`;
   const remote = express();
   let token, deadline, server, starting;
   const sockets = new Set();
   const routes = new Map();
-  const sessions = new Map();
   remote.use((req, res, next) => {
     const host = `${req.socket.localAddress}:${sharing.port}`;
     const origin = `https://${host}`;
@@ -76,6 +75,13 @@ export function registerPairing(local, viewer, networks) {
     const session = secret();
     const maxAge = sharing.sessionMs;
     sessions.set(session, {
+      // A public identifier for workstation approval, never the session cookie.
+      id: randomUUID(),
+      platform:
+        ["Android", "iPhone", "iPad", "Windows", "Macintosh", "Linux"].find(
+          (os) => req.get("user-agent")?.includes(os),
+        ) || "Device",
+      build: false,
       address: req.socket.localAddress,
       expires: Date.now() + maxAge,
     });
@@ -87,6 +93,7 @@ export function registerPairing(local, viewer, networks) {
       path: "/",
     });
     res.sendStatus(204);
+    notify();
   });
   remote.use((req, res, next) => {
     const session = req.headers.cookie
@@ -102,6 +109,7 @@ export function registerPairing(local, viewer, networks) {
         .status(401)
         .send("Scan the QR code in InkSpace on your workstation.");
     res.locals.network = "private";
+    res.locals.device = grant;
     next();
   });
   remote.use(viewer);
@@ -113,6 +121,7 @@ export function registerPairing(local, viewer, networks) {
     server?.close();
     for (const socket of sockets) socket.destroy();
     server = null;
+    notify();
   }
   async function listen() {
     for (const { address, directory } of networks) {

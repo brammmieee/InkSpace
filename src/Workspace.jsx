@@ -6,8 +6,9 @@ import { Button } from "./ui/controls.jsx";
 import { SketchPanel } from "./ui/SketchPanel.jsx";
 import { Outliner } from "./ui/Outliner.jsx";
 import { ToolDock } from "./ui/ToolDock.jsx";
-import { PlanePicker } from "./ui/PlanePicker.jsx";
+import { PlaneOffset } from "./ui/PlaneOffset.jsx";
 import { ViewControls } from "./ui/ViewControls.jsx";
+import { Motion } from "./ui/Motion.jsx";
 import { Palette } from "./Palette.jsx";
 import { usePalettes } from "./hooks/usePalettes.js";
 import { useHistory } from "./hooks/useHistory.js";
@@ -26,6 +27,7 @@ const initial = {
 export function Workspace({
   menu,
   build,
+  updateAvailable,
   toggle,
   online,
   project,
@@ -43,10 +45,10 @@ export function Workspace({
     overlay = useRef(),
     ref = useRef();
   const [ui, set] = useState(initial),
+    [motion, preview] = useState(false),
     [agent, setAgent] = useState(true);
   const patch = (change) => set((prev) => ({ ...prev, ...change }));
-  const { palette, setPalette, planeMenu, setPlaneMenu, showPlanes, open } =
-    usePalettes(ref, canvas);
+  const { palette, setPalette, open } = usePalettes(ref, canvas);
   const {
     strokes,
     annotations,
@@ -117,83 +119,102 @@ export function Workspace({
             ref={canvas}
             onContextMenu={(e) => {
               e.preventDefault();
+              if (motion) return;
               open([e.clientX, e.clientY]);
             }}
           />
           <canvas className="overlay" ref={overlay} />
-          <ToolDock
-            notes={notes}
-            {...{ ui, engine, undo, redo, planeMenu: !!planeMenu, showPlanes }}
-            open={() => open(dockPosition())}
-            canUndo={canUndo}
-            canRedo={canRedo}
-          />
-          {ui.tool === "plane" && ui.placing && !planeMenu && (
-            <div className="hint">
-              {ui.placing === "Face"
-                ? "Pick a face"
-                : `Pick point ${ui.picks + 1} of 3`}
-            </div>
-          )}
-          {!ui.ready && <div className="loading">Loading geometry…</div>}
-          {!side && (
-            <div className="project-dock dock">
-              {save !== "Saved" ? (
-                <small>{save}</small>
-              ) : (
-                build.state && (
-                  <small>
-                    {build.state === "running"
-                      ? "Building…"
-                      : build.state === "ready"
-                        ? "Review build"
-                        : "Check build"}
-                  </small>
-                )
+          {motion ? (
+            <Motion engine={engine} close={() => preview(false)} />
+          ) : (
+            <>
+              {ui.tool === "plane" && ui.plane && !palette && (
+                <div className="offset-dock dock">
+                  <PlaneOffset key={ui.planeKey} engine={engine} />
+                </div>
               )}
-              <Button
-                title="Toggle sidebar"
-                shortcut={keys.sidebar}
-                icon={PanelRight}
-                onClick={toggle}
-              >
-                <span>
-                  {
-                    project.revisions.find((r) => r.id === sketch.revision)
-                      ?.name
-                  }
-                </span>
-                <i
-                  style={{
-                    background: online ? "var(--online)" : "var(--offline)",
-                  }}
-                />
-              </Button>
-            </div>
+              <ToolDock
+                notes={notes}
+                {...{ ui, engine, undo, redo }}
+                open={() => open(dockPosition())}
+                canUndo={canUndo}
+                canRedo={canRedo}
+              />
+              {ui.tool === "plane" && ui.placing && !palette && (
+                <div className="hint">
+                  {ui.placing === "Face"
+                    ? "Pick a face"
+                    : `Pick point ${ui.picks + 1} of 3`}
+                </div>
+              )}
+              {!ui.ready && <div className="loading">Loading geometry…</div>}
+              <div className="project-dock dock">
+                {save !== "Saved" ? (
+                  <small>{save}</small>
+                ) : (
+                  build.state && (
+                    <small>
+                      {build.state === "running"
+                        ? "Building…"
+                        : build.state === "ready"
+                          ? "Review build"
+                          : "Check build"}
+                    </small>
+                  )
+                )}
+                <Button
+                  title="Toggle sidebar"
+                  active={side}
+                  aria-expanded={side}
+                  aria-controls={side ? "workspace-sidebar" : undefined}
+                  data-update={updateAvailable || undefined}
+                  shortcut={keys.sidebar}
+                  icon={PanelRight}
+                  onClick={toggle}
+                >
+                  <span>
+                    {
+                      project.revisions.find((r) => r.id === sketch.revision)
+                        ?.name
+                    }
+                  </span>
+                  <i
+                    style={{
+                      background: online ? "var(--online)" : "var(--offline)",
+                    }}
+                  />
+                </Button>
+              </div>
+              {ui.hint && <div className="hint">{ui.hint}</div>}
+            </>
           )}
-          {ui.hint && <div className="hint">{ui.hint}</div>}
         </div>
       </main>
       {notes.editor && <NoteEditor notes={notes} />}
-      {planeMenu && ui.tool === "plane" && (
-        <PlanePicker
-          ui={ui}
-          engine={engine}
-          at={planeMenu}
-          close={() => setPlaneMenu(null)}
-        />
-      )}
-      {palette && (
+      {palette && !motion && (
         <Palette
           at={palette}
           {...{ ui, engine, patch }}
           close={() => setPalette(null)}
         />
       )}
-      {side && (
-        <aside>
+      {side && !motion && (
+        <aside id="workspace-sidebar">
           {menu}
           {build.controls}
+          {!!engine?.motions?.length && (
+            <button
+              onClick={() => {
+                if (engine.drag) return;
+                engine.cancel();
+                setPalette(null);
+                preview(true);
+                toggle();
+              }}
+            >
+              Preview motion
+            </button>
+          )}
           <ViewControls {...{ ui, engine, compare, open, toggle }} />
           <Outliner {...ui} engine={engine} />
           <SketchPanel

@@ -105,6 +105,7 @@ export class DrawingPlane {
       plane: !!point,
       kind: this.kind,
       planeKey: crypto.randomUUID(),
+      offsetMm: 0,
       placing: null,
       picks: 0,
     });
@@ -120,6 +121,7 @@ export class DrawingPlane {
       this.plane.normal,
       this.grid.position,
     );
+    this.viewport.update({ offsetMm: mm });
     this.viewport.draw();
   }
   facePlane() {

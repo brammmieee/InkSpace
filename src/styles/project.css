@@ -26,6 +26,23 @@ header {
   align-items: center;
   gap: 5px;
 }
+button[data-update] {
+  position: relative;
+}
+button[data-update]::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--online);
+  box-shadow: 0 0 0 2px var(--inset);
+}
+#project-settings > small {
+  padding: 0 7px 4px;
+}
 .project-actions select {
   flex: 1;
   min-width: 0;
@@ -88,6 +105,25 @@ header select {
 }
 .device strong {
   color: var(--accent);
+}
+.build-access {
+  margin: 10px 0;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-tile);
+  text-align: left;
+}
+.build-access label {
+  display: flex;
+  align-items: center;
+  min-height: 36px;
+  gap: 5px;
+  cursor: pointer;
+  font-variant-numeric: tabular-nums;
+}
+.build > small {
+  width: 100%;
+  line-height: 1.5;
 }
 .pair > button {
   margin: 8px;

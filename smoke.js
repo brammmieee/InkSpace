@@ -64,12 +64,21 @@ try {
   page.on("console", (m) => {
     if (m.type() === "error") console.error(m.text().slice(0, 160));
   });
+  const device = { id: crypto.randomUUID(), platform: "Android", build: false };
   const linked = {
+    devices: [device],
     local: true,
     agent: "OpenCode",
     link: { id: "fixture", title: "Test" },
   };
   const builds = [];
+  await page.route("**/api/build/device", (route) => {
+    const body = route.request().postDataJSON();
+    assert.equal(body.id, device.id);
+    assert.equal(body.session, linked.link.id);
+    device.build = body.enabled;
+    return route.fulfill({ json: linked });
+  });
   await page.route("**/api/build", (route) => route.fulfill({ json: linked }));
   await page.route("**/api/build/start", (route) => {
     builds.push(route.request().postDataJSON());
@@ -92,12 +101,44 @@ try {
     assert(await row.evaluate((el) => el.scrollWidth <= el.clientWidth));
   };
   await checkBuild(page);
+  if (process.env.SMOKE_MOTION) {
+    await page.getByText("Preview motion", { exact: true }).click();
+    const position = page.getByLabel("Motion position");
+    await position.press("End");
+    await page.locator(".motion output").getByText("50 mm").waitFor();
+    await button("Play motion").click();
+    await button("Pause motion").click();
+    await button("Exit motion and restore model").click();
+    await button("Toggle sidebar").click();
+    await checkBuild(page);
+  }
   const send = async (action) => {
     await Promise.all([page.waitForResponse("**/api/build/start"), action()]);
   };
   await send(() => page.keyboard.press("Control+Enter"));
   await page.getByLabel("Build instructions").fill("sidebar test");
   await checkBuild(page);
+  const toggleAtSamePoint = async (browserPage, touch = false) => {
+    const toggle = browserPage.getByTitle("Toggle sidebar", { exact: true });
+    const box = await toggle.boundingBox();
+    const press = () => {
+      const x = box.x + box.width / 2,
+        y = box.y + box.height / 2;
+      return touch
+        ? browserPage.touchscreen.tap(x, y)
+        : browserPage.mouse.click(x, y);
+    };
+    for (const expanded of [true, false, true]) {
+      if ((await toggle.getAttribute("aria-expanded")) !== String(expanded))
+        await press();
+      await browserPage
+        .locator(`button[title="Toggle sidebar"][aria-expanded="${expanded}"]`)
+        .waitFor();
+      assert.deepEqual(await toggle.boundingBox(), box);
+      assert.equal(await browserPage.locator("aside").isVisible(), expanded);
+    }
+  };
+  await toggleAtSamePoint(page);
   await button("Close drawer").click();
   assert.equal(await page.locator(".build").count(), 0);
   await send(() => page.keyboard.press("Control+Enter"));
@@ -295,12 +336,42 @@ try {
   assert.equal(await button("Recall drawing view").count(), 4);
   assert.equal((await read()).strokes.length, 4);
   const second = await b.newPage();
+  // Remote viewers require the pairing cookie even for Chrome's manifest fetch.
+  await second
+    .context()
+    .addCookies([{ name: "fixture", value: "paired", url }]);
+  const manifest = second.waitForRequest("**/manifest.webmanifest");
   await second.goto(url);
+  const chrome = await second.context().newCDPSession(second);
+  const { data } = await chrome.send("Page.getAppManifest");
+  const app = JSON.parse(data);
+  assert.equal(app.name, "InkSpace");
+  assert.equal(app.display, "standalone");
+  assert(app.icons.length >= 2);
+  for (const icon of app.icons)
+    assert.match(icon.src, /^data:image\/png;base64,/);
+  assert.match(
+    (await (await manifest).headerValue("cookie")) || "",
+    /fixture=paired/,
+  );
   assert.equal(await button("Devices").isVisible(), false);
   await button("Settings").click();
   await page.getByLabel("Theme", { exact: true }).waitFor();
   await button("Keyboard shortcuts").waitFor();
+  await button("Full screen").click();
+  await button("Exit full screen").click();
+  await page.waitForFunction(() => !document.fullscreenElement);
+  await button("Reload InkSpace").waitFor();
   await button("Devices").click();
+  const permission = page.locator(".build-access input").first();
+  await permission.click();
+  await page.waitForFunction(
+    () => document.querySelector(".build-access input").checked,
+  );
+  await permission.click();
+  await page.waitForFunction(
+    () => !document.querySelector(".build-access input").checked,
+  );
   await page.waitForFunction(
     () => document.querySelectorAll(".device").length === 2,
   );
@@ -314,6 +385,24 @@ try {
       document.querySelectorAll('button[title="Recall drawing view"]')
         .length === 3,
   );
+  await second.getByTitle("Settings", { exact: true }).click();
+  await second.getByTitle("Check for updates").click();
+  await second.getByText("Up to date", { exact: true }).waitFor();
+  const revision = second.url();
+  const next = readFileSync("dist/index.html", "utf8").replace(
+    await second.locator('meta[name="inkspace-ui"]').getAttribute("content"),
+    "new-version",
+  );
+  await second.route("**/index.html", (route) =>
+    route.fulfill({ contentType: "text/html", body: next }),
+  );
+  await second.getByTitle("Check for updates").click();
+  const refresh = second.getByTitle("Reload to update");
+  await refresh.waitFor();
+  assert.equal(second.url(), revision);
+  await Promise.all([second.waitForEvent("load"), refresh.click()]);
+  await second.waitForSelector(ready);
+  assert.equal(second.url(), revision);
   await second.close();
   await page.locator("input[type=file]").setInputFiles(process.argv[2]);
   // The old canvas stays ready while the next sketch is being fetched.
@@ -347,6 +436,20 @@ try {
   await planes.waitFor();
   await page.keyboard.up("a");
   await button("Plane: XY").click();
+  const scrub = page.locator("button.plane-offset");
+  await scrub.hover();
+  await page.mouse.wheel(0, -100);
+  await page.getByLabel("Plane offset 1 mm", { exact: true }).waitFor();
+  await page.mouse.down();
+  await page.mouse.move(
+    ...(await scrub.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      return [r.x + r.width / 2 + 20, r.y + r.height / 2];
+    })),
+  );
+  await page.mouse.up();
+  await page.getByLabel("Plane offset 11 mm", { exact: true }).waitFor();
+  await scrub.click();
   await page.getByLabel("Plane offset in mm").fill("40");
   await button("Look at plane").click();
   await saved(() => draw(120, 250, 220, 340));
@@ -363,9 +466,10 @@ try {
   await page.keyboard.press("q");
   await button("Recall drawing view").last().click();
   await page.locator(".stage.plane").waitFor();
-  await button("Plane settings").click();
+  assert.equal(await button("Plane settings").count(), 0);
+  await button("Drawing palette").click();
   assert.equal(await button("Plane: XY").getAttribute("aria-pressed"), "true");
-  assert.equal(await page.getByLabel("Plane offset in mm").inputValue(), "40");
+  assert.equal(await scrub.innerText(), "40 mm");
   await page.keyboard.press("Escape");
   assert(a.points.every((p) => Math.abs(p[1] - a.view.target[1]) < 1e-6));
   await button("Reset view").click();
@@ -373,7 +477,7 @@ try {
   await page.keyboard.press("f");
   await page.keyboard.press("f");
   await page.mouse.click(565, 442);
-  await button("Plane settings").click();
+  await button("Drawing palette").click();
   assert.equal(
     await button("Plane: Face").getAttribute("aria-pressed"),
     "true",
@@ -389,10 +493,10 @@ try {
   await page.mouse.click(300, 300, { button: "right" });
   await planes.waitFor();
   assert.equal(
-    await button("Plane: View").getAttribute("aria-pressed"),
+    await button("Align plane to camera").getAttribute("aria-pressed"),
     "true",
   );
-  assert.equal(await page.getByLabel("Plane offset in mm").inputValue(), "20");
+  assert.equal(await scrub.innerText(), "20 mm");
   assert.equal(
     db.get(id).version,
     beforeDepth,
@@ -400,17 +504,20 @@ try {
   );
   const toolBounds = await page.locator(".palette").boundingBox();
   const planeBounds = await planes.boundingBox();
-  assert(planeBounds.x >= toolBounds.x + toolBounds.width);
+  assert(planeBounds.height <= toolBounds.height);
+  assert(planeBounds.x + planeBounds.width <= toolBounds.x + toolBounds.width);
+  assert(planeBounds.x >= toolBounds.x + 280);
+  assert.equal(await planes.locator("button").first().innerText(), "");
   await button("Plane: XZ").click();
   assert.equal(await button("Plane: XZ").getAttribute("aria-pressed"), "true");
   await button("3D plane").hover();
   await page.mouse.down();
-  await page.locator(".palette").waitFor({ state: "hidden" });
+  await page.locator(".palette .planePicker").waitFor();
   await planes.waitFor();
   await page.mouse.up();
   await button("Plane: Face").click();
   await page.mouse.click(565, 442);
-  await button("Plane settings").click();
+  await button("Drawing palette").click();
   await button("Look at plane").waitFor();
   await button("Plane: 3 points").click();
   for (const [x, y] of [
@@ -419,7 +526,7 @@ try {
     [480, 261],
   ])
     await page.mouse.click(x, y);
-  await button("Plane settings").click();
+  await button("Drawing palette").click();
   await button("Look at plane").waitFor();
   await page.keyboard.press("Escape");
   await page.mouse.move(350, 300);
@@ -436,27 +543,111 @@ try {
   });
   phone.setDefaultTimeout(timeoutMs);
   phone.on("pageerror", (e) => errors.push(e));
+  let choice = linked.link;
+  const mobileStatus = () => ({
+    canSwitch: device.build,
+    local: false,
+    remote: device.build,
+    device: device.id,
+    agent: linked.agent,
+    link: device.build ? choice : null,
+  });
+  await phone.route("**/api/build", (route) =>
+    route.fulfill({ json: mobileStatus() }),
+  );
+  const secondSession = { id: "another", title: "Other" };
+  await phone.route("**/api/build/sessions", (route) =>
+    route.fulfill({ json: { sessions: [linked.link, secondSession] } }),
+  );
+  await phone.route("**/api/build/choose", (route) => {
+    assert.equal(route.request().postDataJSON().id, secondSession.id);
+    choice = secondSession;
+    return route.fulfill({ json: mobileStatus() });
+  });
+  await phone.route("**/api/build/start", (route) => {
+    assert(device.build);
+    assert.equal(route.request().postDataJSON().id, secondSession.id);
+    assert.equal(route.request().postDataJSON().engine, "SolidCraft");
+    assert.equal(route.request().postDataJSON().instruction, "phone test");
+    return route.fulfill({ json: mobileStatus() });
+  });
   await phone.goto(url);
   await phone.waitForSelector(ready);
   const tap = (title) => phone.getByTitle(title, { exact: true }).tap();
-  await phone.keyboard.press("a");
-  await phone.locator(".stage.plane").waitFor();
   await tap("Drawing palette");
+  await tap("3D plane");
+  await phone.locator(".stage.plane").waitFor();
   await tap("Plane: XY");
   const toolsMobile = await phone.locator(".palette").boundingBox();
   const planesMobile = await phone.locator(".planePicker").boundingBox();
-  assert(planesMobile.y >= toolsMobile.y + toolsMobile.height);
+  assert(planesMobile.y >= toolsMobile.y + 190);
+  assert(
+    planesMobile.y + planesMobile.height <= toolsMobile.y + toolsMobile.height,
+  );
   assert(planesMobile.y + planesMobile.height <= phone.viewportSize().height);
   assert(
     planesMobile.x >= 0 &&
       planesMobile.x + planesMobile.width <= phone.viewportSize().width,
   );
+  const mobile = await phone.context().newCDPSession(phone);
+  const touchDrag = async (x, y, dx, dy, fingers = 1) => {
+    // Use real gesture timing: instant synthetic swipes trigger Chrome's
+    // fling cancellation and consume the next tap.
+    const now = Date.now() / 1000;
+    const points = (x, y) =>
+      Array.from({ length: fingers }, (_, id) => ({ id, x: x + id * 90, y }));
+    for (const [type, touchPoints, timestamp] of [
+      ["touchStart", points(x, y), now - 0.4],
+      ["touchMove", points(x + dx, y + dy), now - 0.15],
+      ["touchEnd", [], now],
+    ])
+      await mobile.send("Input.dispatchTouchEvent", {
+        type,
+        touchPoints,
+        timestamp,
+      });
+  };
+  const mobileOffset = phone.locator("button.plane-offset");
+  const track = await mobileOffset.boundingBox();
+  await touchDrag(track.x + 20, track.y + 20, 60, 0);
+  await phone.getByLabel("Plane offset 30 mm", { exact: true }).waitFor();
+  await touchDrag(110, 150, 60, 0);
+  const canvasView = () =>
+    phone.screenshot({ clip: { x: 10, y: 15, width: 360, height: 382 } });
+  const rotated = await canvasView();
+  await touchDrag(110, 170, 35, 40, 2);
+  assert(!rotated.equals(await canvasView()), "Two-finger pan moves the model");
+  assert(await phone.locator(".planePicker").isVisible());
+  await tap("Reset plane offset");
+  await phone.getByLabel("Plane offset 0 mm", { exact: true }).waitFor();
+  await touchDrag(track.x + 20, track.y + 20, 60, 0);
+  await phone.getByLabel("Plane offset 30 mm", { exact: true }).waitFor();
   await tap("Done");
-  await tap("Toggle sidebar");
+  await phone.locator(".palette").waitFor({ state: "hidden" });
+  assert.equal(await mobileOffset.innerText(), "30 mm");
+  await toggleAtSamePoint(phone, true);
   await checkBuild(phone);
+  const buildButton = phone
+    .locator("aside")
+    .getByRole("button", { name: "Build", exact: true });
+  await buildButton.tap();
+  await phone.getByText(`Device ${device.id.slice(0, 8)}`).waitFor();
+  await phone.getByText(/On your computer/).waitFor();
+  device.build = true;
+  // Trigger the same server update event as workstation approval.
+  assert((await fetch(`${url}/api/active/${id}`, { method: "POST" })).ok);
+  await phone.locator(".build-options button").first().tap();
+  await phone.getByLabel("Agent session").selectOption(secondSession.id);
+  await phone.getByRole("button", { name: "Connect", exact: true }).tap();
+  await phone.getByLabel("Modeling tool").selectOption("SolidCraft");
+  await phone.getByLabel("Build instructions").fill("phone test");
+  await checkBuild(phone);
+  await Promise.all([
+    phone.waitForResponse("**/api/build/start"),
+    buildButton.tap(),
+  ]);
   await tap("Use View");
   await phone.locator("aside").waitFor({ state: "hidden" });
-  const mobile = await phone.context().newCDPSession(phone);
   const swipe = async () => {
     for (const [type, x] of [
       ["touchStart", 110],
@@ -558,6 +749,39 @@ try {
   await page.keyboard.press("n");
   await button("Adjust clearance").waitFor();
   assert.equal((await read()).annotations[0].id, note.id);
+  const assembly = `<robot name="test"><link name="base"/><link name="arm">
+    <visual><geometry><mesh filename="arm.stl"/></geometry></visual></link>
+    <joint name="Fold" type="revolute"><parent link="base"/><child link="arm"/>
+    <axis xyz="0 0 1"/><limit lower="0" upper="${Math.PI / 2}"/></joint></robot>`;
+  const triangle = `solid arm
+facet normal 0 0 1
+outer loop
+vertex 0 0 0
+vertex 1 0 0
+vertex 0 1 0
+endloop
+endfacet
+endsolid arm`;
+  await page.locator("input[type=file]").setInputFiles([
+    { name: "arm.stl", mimeType: "model/stl", buffer: Buffer.from(triangle) },
+    {
+      name: "arm.urdf",
+      mimeType: "application/xml",
+      buffer: Buffer.from(assembly),
+    },
+  ]);
+  await page.waitForFunction((old) => location.hash !== old, "#" + id);
+  await page.waitForSelector(ready);
+  if (!(await page.locator("aside").isVisible()))
+    await button("Toggle sidebar").click();
+  await page.getByText("Preview motion", { exact: true }).click();
+  await page
+    .locator(".motion option")
+    .filter({ hasText: "Fold" })
+    .waitFor({ state: "attached" });
+  await page.getByLabel("Motion position").press("End");
+  await page.locator(".motion output").getByText("90 °").waitFor();
+  await button("Exit motion and restore model").click();
   assert.equal(errors.length, 0);
   console.log(
     "Passed: surface, anchored plane, edit, view, measurement, undo/redo, persistence, MCP screenshot, geometry and agent layer",

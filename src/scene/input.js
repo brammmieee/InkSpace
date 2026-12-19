@@ -23,8 +23,7 @@ export function bindInput(viewport) {
     viewport.update({ hint: "" });
   }
   let tap = null,
-    drawingPointer = null,
-    space = false;
+    drawingPointer = null;
   const on = (el, type, fn, capture = false) =>
     el.addEventListener(type, fn, { capture, signal: events.signal });
   on(
@@ -32,6 +31,10 @@ export function bindInput(viewport) {
     "pointerdown",
     (e) => {
       document.activeElement?.blur();
+      if (viewport.previewing) {
+        controls.mouseButtons.LEFT = T.MOUSE.ROTATE;
+        return;
+      }
       if (e.pointerType === "touch") {
         // Leave navigation to OrbitControls; ignore palm contact during ink.
         if (drawingPointer != null || viewport.drag || slide) {
@@ -69,7 +72,12 @@ export function bindInput(viewport) {
           ? T.MOUSE.DOLLY
           : T.MOUSE.ROTATE;
       }
-      if (space && e.button === 0 && e.isPrimary && !viewport.drag) {
+      if (
+        viewport.spaceHeld &&
+        e.button === 0 &&
+        e.isPrimary &&
+        !viewport.drag
+      ) {
         // Let OrbitControls handle the tip just like a middle mouse button.
         controls.mouseButtons.LEFT = e.ctrlKey ? T.MOUSE.DOLLY : T.MOUSE.ROTATE;
         return;
@@ -85,6 +93,7 @@ export function bindInput(viewport) {
   );
   on(canvas, "auxclick", (e) => e.preventDefault());
   on(canvas, "pointermove", (e) => {
+    if (viewport.previewing) return;
     if (slide) {
       if (e.pointerId !== slide.pointer) return;
       const mm = slide.start + (slide.y - e.clientY) * input.offsetMmPerPixel;
@@ -146,10 +155,11 @@ export function bindInput(viewport) {
     viewport.cancel();
   });
   function setSpace(active) {
-    space = active;
+    viewport.spaceHeld = active;
     viewport.canvas.style.cursor = active ? "grab" : "";
   }
   function key(e) {
+    if (viewport.previewing) return;
     if (slide) {
       if (e.code === "Escape") endSlide(true);
       return;

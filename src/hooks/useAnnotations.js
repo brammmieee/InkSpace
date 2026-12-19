@@ -188,7 +188,7 @@ export function useAnnotations(ref, strokes, annotations, change, record) {
         e.altKey ||
         e.metaKey ||
         /INPUT|TEXTAREA|SELECT/.test(e.target.tagName) ||
-        document.querySelector(".shade,.palette-shield,.planePicker")
+        document.querySelector(".shade,.palette-shield,.motion")
       )
         return;
       if (e.key === "Enter") annotate();

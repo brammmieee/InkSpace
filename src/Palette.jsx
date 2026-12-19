@@ -43,52 +43,48 @@ export function Palette({ at, ui, engine, patch, close }) {
       }}
     >
       <div
-        className="palette-group"
+        className="palette"
+        role="dialog"
+        aria-label="Drawing palette"
         style={{ "--x": `${at[0]}px`, "--y": `${at[1]}px` }}
       >
-        <div role="dialog" aria-label="Drawing palette" className="palette">
-          <div className="palette-tools" role="group" aria-label="Tools">
-            {modes.map((tool) => (
-              <ToolButton
-                key={tool.id}
-                {...{ tool, ui, engine }}
-                compact
-                afterSelect={close}
-              />
-            ))}
-            <button title="Done" onClick={close}>
-              <Check size={icons.palette} />
+        <div className="palette-tools" role="group" aria-label="Tools">
+          {modes.map((tool) => (
+            <ToolButton
+              key={tool.id}
+              {...{ tool, ui, engine }}
+              compact
+              afterSelect={tool.id === "plane" ? undefined : close}
+            />
+          ))}
+          <button title="Done" onClick={close}>
+            <Check size={icons.palette} />
+          </button>
+        </div>
+        <div className="palette-colors" role="group" aria-label="Color">
+          {Object.entries(colors).map(([name, color]) => (
+            <button
+              key={color}
+              title={name}
+              aria-pressed={ui.color === color}
+              onClick={() => choose("color", color)}
+            >
+              <i style={{ background: color }} />
             </button>
-          </div>
-          <div className="palette-colors" role="group" aria-label="Color">
-            {Object.entries(colors).map(([name, color]) => (
-              <button
-                key={color}
-                title={name}
-                aria-pressed={ui.color === color}
-                onClick={() => choose("color", color)}
-              >
-                <i style={{ background: color }} />
-              </button>
-            ))}
-          </div>
-          <div
-            className="palette-widths"
-            role="group"
-            aria-label="Stroke width"
-          >
-            {widths.map((width) => (
-              <button
-                key={width}
-                title={`${width} px`}
-                aria-pressed={ui.width === width}
-                onClick={() => choose("width", width)}
-              >
-                <i style={{ background: ui.color, height: width }} />
-                {width}
-              </button>
-            ))}
-          </div>
+          ))}
+        </div>
+        <div className="palette-widths" role="group" aria-label="Stroke width">
+          {widths.map((width) => (
+            <button
+              key={width}
+              title={`${width} px`}
+              aria-pressed={ui.width === width}
+              onClick={() => choose("width", width)}
+            >
+              <i style={{ background: ui.color, height: width }} />
+              {width}
+            </button>
+          ))}
         </div>
         {ui.tool === "plane" && (
           <PlanePicker ui={ui} engine={engine} close={close} />

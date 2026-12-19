@@ -1,108 +1,81 @@
-import { keys } from "../../config/shortcuts.js";
+import { icons } from "../../config/drawing.js";
 import React from "react";
 import {
   Box,
-  Grid2x2,
+  Camera,
   ScanLine,
   Triangle,
   WandSparkles,
-  Check,
+  RotateCcw,
 } from "lucide-react";
 import { Button } from "./controls.jsx";
-import { icons } from "../../config/drawing.js";
+import { PlaneOffset } from "./PlaneOffset.jsx";
 
-export function PlanePicker({ ui, engine, at, close }) {
+export function PlanePicker({ ui, engine, close }) {
   const kind = ui.placing || ui.kind || "Auto";
   const presets = [
-    ["View", "View", ScanLine],
-    ["Face", "Face", Box],
-    ["3 points", "3 points", Triangle],
-    ["XY", "Horizontal"],
-    ["XZ", "Front"],
-    ["YZ", "Side"],
+    ["Auto", WandSparkles],
+    ["Face", Box],
+    ["3 points", Triangle],
+    ["XY"],
+    ["XZ"],
+    ["YZ"],
   ];
   function choose(value) {
     engine.drawingPlane.planePreset(value);
     if (["Auto", "Face", "3 points"].includes(value)) close();
   }
   return (
-    <div
-      className="planePicker"
-      role={at ? "dialog" : "group"}
-      aria-label="Drawing plane"
-      style={at ? { "--x": `${at[0]}px`, "--y": `${at[1]}px` } : undefined}
-      onContextMenu={(e) => e.preventDefault()}
-    >
-      <div className="plane-title">
-        <Grid2x2 size={icons.button} /> Drawing plane{" "}
-        <span className="spacer" />
+    <div className="planePicker" role="group" aria-label="Drawing plane">
+      {presets.map(([value, Icon]) => (
         <Button
-          title="Release plane (F)"
-          icon={WandSparkles}
-          shortcut={kind !== "Auto" ? keys.release : undefined}
-          active={kind === "Auto"}
-          onClick={() => choose("Auto")}
+          key={value}
+          title={`Plane: ${value}`}
+          icon={Icon}
+          iconSize={icons.palette}
+          aria-pressed={kind === value}
+          active={kind === value}
+          onClick={() => choose(value)}
         >
-          Auto
+          {!Icon && value}
         </Button>
-        {at && <Button title="Done" icon={Check} onClick={close} />}
-      </div>
-      <div className="plane-grid">
-        {presets.map(([value, label, Icon]) => (
-          <button
-            key={value}
-            title={`Plane: ${value}`}
-            aria-pressed={kind === value}
-            className={kind === value ? "active" : ""}
-            onClick={() => choose(value)}
-          >
-            {Icon ? <Icon size={icons.palette} /> : <strong>{value}</strong>}
-            {label}
-            {value === "Face" &&
-              kind === "Auto" &&
-              engine.meshes.length > 0 && (
-                <span className="keycap">{keys.release}</span>
-              )}
-          </button>
-        ))}
-      </div>
+      ))}
+      <Button
+        title="Align plane to camera"
+        icon={Camera}
+        iconSize={icons.palette}
+        active={kind === "View"}
+        aria-pressed={kind === "View"}
+        onClick={() => choose("View")}
+      />
+      <Button
+        title="Look at plane"
+        aria-keyshortcuts="Shift+F"
+        disabled={!ui.plane}
+        icon={ScanLine}
+        iconSize={icons.palette}
+        onClick={() => {
+          engine.drawingPlane.facePlane();
+          close();
+        }}
+      />
+      <Button
+        title="Reset plane offset"
+        icon={RotateCcw}
+        iconSize={icons.palette}
+        disabled={!ui.plane || !ui.offsetMm}
+        onClick={() => engine.drawingPlane.offsetPlane(0)}
+      />
       {ui.plane ? (
-        <div className="plane-options">
-          <label>
-            Offset{" "}
-            <input
-              key={ui.planeKey}
-              type="number"
-              step="1"
-              aria-label="Plane offset in mm"
-              defaultValue={engine.drawingPlane.planeOffset || 0}
-              onChange={(e) =>
-                engine.drawingPlane.offsetPlane(Number(e.target.value))
-              }
-              onKeyDown={(e) => {
-                if (e.key === "Enter") e.target.blur();
-              }}
-            />{" "}
-            mm
-          </label>
-          <Button
-            title="Look at plane"
-            shortcut={`Shift+${keys.release}`}
-            icon={ScanLine}
-            onClick={() => {
-              engine.drawingPlane.facePlane();
-              close();
-            }}
-          >
-            Look at plane
-          </Button>
-        </div>
+        <PlaneOffset key={ui.planeKey} engine={engine} />
       ) : (
-        <small>
-          {ui.placing
-            ? "Pick points on the model"
-            : "Auto sets depth where you start drawing."}
-        </small>
+        <button
+          className="plane-offset"
+          disabled
+          title="Set a plane to adjust depth"
+        >
+          — mm
+        </button>
       )}
     </div>
   );

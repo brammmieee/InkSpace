@@ -8,7 +8,8 @@ import { createViewer, requestError } from "./server/viewer.js";
 // Only the viewer routes are shared with an authenticated remote browser.
 const local = express();
 export const presence = createPresence();
-const viewer = createViewer(presence);
+const pairings = new Map();
+const viewer = createViewer(presence, pairings);
 local.use((req, res, next) => {
   if (
     req.headers.host !== host ||
@@ -22,7 +23,7 @@ local.post("/mcp", express.json({ limit: server.jsonLimit }), (req, res) =>
   mcp(req, res, presence.notify),
 );
 local.all("/mcp", (_, res) => res.sendStatus(405));
-registerPairing(local, viewer, networks);
+registerPairing(local, viewer, networks, pairings, presence.notify);
 local.use(viewer);
 local.use(requestError);
 export const listener = local.listen(server.port, server.loopback, () =>

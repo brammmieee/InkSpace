@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Sparkles, X } from "lucide-react";
+import { Lock, Sparkles, X } from "lucide-react";
 import { api } from "../api.js";
 
 // Keep the draft and shortcut alive while the drawer is closed or a preview loads.
@@ -50,10 +50,10 @@ export function useBuild({ sketch, project, busy, go, fail }) {
     set(response);
   }
   function settings() {
-    if (!local)
-      return fail("Link a session and allow paired builds on the workstation.");
+    if (!local && !status.canSwitch)
+      return fail("Enable Sessions in Settings → Devices on the workstation.");
     run(async () =>
-      pick({ ...(await api("build/sessions")), id: link?.id || "new", remote }),
+      pick({ ...(await api("build/sessions")), id: link?.id || "new" }),
     );
   }
   function start() {
@@ -98,7 +98,7 @@ export function useBuild({ sketch, project, busy, go, fail }) {
         picker ||
         pending ||
         (!local && !remote) ||
-        document.querySelector(".shade")
+        document.querySelector(".shade,.motion")
       )
         return;
       if (
@@ -112,11 +112,29 @@ export function useBuild({ sketch, project, busy, go, fail }) {
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
   });
-  if (!sketch || (!local && !remote)) return {};
+  if (!status) return {};
+  const access = local
+    ? {
+        devices: status.devices || [],
+        linked: !!link,
+        pending,
+        change: (id, enabled, sessions) =>
+          run(() =>
+            post("device", {
+              id,
+              enabled,
+              sessions,
+              session: link?.id ?? null,
+            }),
+          ),
+      }
+    : null;
+  if (!sketch) return { access };
+  const locked = !local && !remote;
   const label = link
     ? `${agent} · ${link.title} · ${link.id.slice(-6)}`
     : `Connect ${agent}`;
-  const dialog = picker && (
+  const dialog = picker && (local || status.canSwitch) && (
     <div className="shade">
       <article
         className="agent-picker"
@@ -135,7 +153,7 @@ export function useBuild({ sketch, project, busy, go, fail }) {
           value={picker.id}
           onChange={(e) => pick({ ...picker, id: e.target.value })}
         >
-          <option value="new">New dedicated session</option>
+          {local && <option value="new">New dedicated session</option>}
           {link && !picker.sessions.some((s) => s.id === link.id) && (
             <option value={link.id}>{label}</option>
           )}
@@ -150,16 +168,8 @@ export function useBuild({ sketch, project, busy, go, fail }) {
           sketch, views and model. The agent can run tools with your
           permissions.
         </p>
-        <label>
-          <input
-            type="checkbox"
-            checked={picker.remote}
-            onChange={(e) => pick({ ...picker, remote: e.target.checked })}
-          />{" "}
-          Allow all paired devices to run the agent until restart
-        </label>
         <footer>
-          {link && (
+          {local && link && (
             <button
               disabled={pending}
               onClick={() =>
@@ -177,7 +187,7 @@ export function useBuild({ sketch, project, busy, go, fail }) {
             disabled={pending}
             onClick={() =>
               run(async () => {
-                await post("link", { id: picker.id, remote: picker.remote });
+                await post(local ? "link" : "choose", { id: picker.id });
                 pick(null);
                 expand(true);
               })
@@ -191,9 +201,22 @@ export function useBuild({ sketch, project, busy, go, fail }) {
   );
   const controls = (
     <div className="build" role="group" aria-label="Build" aria-live="polite">
-      {job?.state === "running" ? (
+      {locked ? (
         <>
-          <span title={label}>Building · {link?.title}</span>
+          <span>Device {status.device?.slice(0, 8)}</span>
+          <button aria-expanded={open} onClick={() => expand(!open)}>
+            <Lock size={14} /> Build
+          </button>
+          {open && (
+            <small>
+              On your computer, open Settings → Devices and enable Build for the
+              matching code. Then tap Build here to send.
+            </small>
+          )}
+        </>
+      ) : job?.state === "running" ? (
+        <>
+          <span title={job.sessionTitle}>Building · {job.sessionTitle}</span>
           {job.canStop && (
             <button
               disabled={pending}
@@ -231,10 +254,10 @@ export function useBuild({ sketch, project, busy, go, fail }) {
         </>
       ) : (
         <>
-          {open && (
+          {(open || remote) && (
             <div className="build-options">
               <button
-                disabled={!local || pending}
+                disabled={(!local && !status.canSwitch) || pending}
                 title={label}
                 onClick={settings}
               >
@@ -247,11 +270,14 @@ export function useBuild({ sketch, project, busy, go, fail }) {
               >
                 <option>Sculta</option>
                 <option>Blender</option>
+                <option>SolidCraft</option>
                 <option value="the best available modeling tool">Auto</option>
               </select>
-              <button title="Collapse" onClick={() => expand(false)}>
-                <X size={14} />
-              </button>
+              {local && (
+                <button title="Collapse" onClick={() => expand(false)}>
+                  <X size={14} />
+                </button>
+              )}
             </div>
           )}
           {link && (
@@ -278,5 +304,11 @@ export function useBuild({ sketch, project, busy, go, fail }) {
       )}
     </div>
   );
-  return { controls, dialog, state: job?.state };
+  return {
+    access,
+    controls,
+    dialog,
+    state: job?.state,
+    hasDraft: !!instruction && !job,
+  };
 }

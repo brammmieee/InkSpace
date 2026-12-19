@@ -1,11 +1,12 @@
-.palette-group,
-.planePicker[role="dialog"] {
+.palette {
   --width: var(--popup-width);
-  --height: var(--plane-height);
+  --height: var(--palette-height);
   --margin: calc(2 * var(--popup-gap));
   position: fixed;
   z-index: 4;
   width: min(var(--width), 100vw - var(--margin));
+  height: var(--height);
+  overflow: auto;
   max-height: calc(100dvh - var(--margin));
   left: clamp(
     var(--popup-gap),
@@ -18,91 +19,35 @@
     100% - var(--height) - var(--popup-gap)
   );
 }
-.palette-group {
-  --height: var(--palette-height);
-  display: flex;
-  gap: var(--popup-gap);
-  align-items: stretch;
+.offset-dock {
+  left: 12px;
+  bottom: 64px;
 }
-.palette-group:has(.planePicker) {
-  --width: calc(2 * var(--popup-width) + var(--popup-gap));
-  --height: var(--plane-height);
-}
-.palette-group > * {
-  flex: 1;
+.plane-offset {
   min-width: 0;
+  width: 125px;
+  flex: 1;
+  height: 32px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--deep);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
 }
-.planePicker {
-  overflow: auto;
-  padding: 10px;
-  font-size: 12px;
+button.plane-offset {
+  cursor: ew-resize;
+  touch-action: none;
   user-select: none;
+  -webkit-touch-callout: none;
 }
-.plane-title,
-.plane-options {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-.plane-title {
-  font-weight: 600;
-  padding-left: 4px;
-}
-.plane-title > svg,
-.plane-grid svg,
-.plane-grid strong {
-  color: var(--icon);
-}
-.plane-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 5px;
-  margin: 9px 0;
-}
-.plane-grid button {
-  height: 54px;
-  gap: 4px;
-  flex-direction: column;
-  background: var(--tile);
-  font-size: 11px;
-}
-.plane-grid strong {
-  font-size: 14px;
-  line-height: 18px;
-}
-.plane-grid button:hover {
-  background: var(--tile-hover);
-}
-.plane-grid button.active {
-  background: var(--tile-active);
-  color: white;
-}
-.plane-grid .active strong,
-.plane-grid .active svg {
-  color: white;
-}
-.planePicker small {
-  display: block;
-  padding: 7px 4px;
-}
-.plane-options {
-  justify-content: space-between;
-  font-size: 11px;
-}
-.plane-options label {
-  white-space: nowrap;
-  color: #c9c1db;
-}
-.plane-options input {
-  width: 60px;
-  background: #181423;
-  border: 1px solid #5e5077;
-  border-radius: 4px;
-  padding: 4px;
-}
-.plane-options button,
-.plane-title button {
-  padding: 5px 7px;
+@media (pointer: coarse) {
+  .offset-dock {
+    left: 6px;
+    bottom: 66px;
+  }
+  .plane-offset {
+    min-height: 42px;
+  }
 }
 [data-plane-hold] {
   position: relative;
@@ -126,14 +71,14 @@
   touch-action: none;
   user-select: none;
 }
-.palette,
-.planePicker {
+.palette-shield:has(.planePicker) {
+  pointer-events: none;
+}
+.palette {
+  pointer-events: auto;
   border-radius: 15px;
   background: var(--popup-background);
   box-shadow: var(--popup-shadow);
-}
-.palette {
-  min-height: var(--palette-height);
   display: grid;
   grid-template-columns: 1fr 1fr;
   grid-template-rows: 3fr 2fr;
@@ -143,6 +88,25 @@
   display: grid;
   gap: 4px;
   padding-left: 9px;
+  min-width: 0;
+}
+.palette:has(.planePicker) {
+  --width: calc(var(--popup-width) + 146px);
+  grid-template-columns: 1fr 1fr 146px;
+}
+.palette .planePicker {
+  grid-column: 3;
+  grid-row: 1 / 3;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: repeat(4, 1fr);
+  margin-left: 9px;
+  border-left: 1px solid var(--line);
+  font-size: 12px;
+}
+.planePicker .plane-offset {
+  grid-column: span 3;
+  height: auto;
+  width: 100%;
 }
 .palette .palette-tools {
   grid-row: span 2;
@@ -155,7 +119,7 @@
   border-radius: var(--radius-tile);
   background: var(--tile);
 }
-.palette button:hover {
+.palette button:where(:hover:not(.active):enabled) {
   background: var(--tile-hover);
 }
 .palette-colors {
@@ -188,17 +152,22 @@
   box-shadow: inset 0 0 0 1px #b992f4;
   color: white;
 }
-@media (max-width: 610px) {
-  .palette-group:has(.planePicker) {
+@media (max-width: 455px) {
+  .palette:has(.planePicker) {
     --width: var(--popup-width);
-    --height: calc(
-      var(--palette-height) + var(--plane-height) + var(--popup-gap)
-    );
-    flex-direction: column;
-    overflow: auto;
+    --height: calc(var(--palette-height) + 104px);
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: 3fr 2fr 104px;
     touch-action: pan-y;
   }
-  .palette-group > * {
-    flex: none;
+  .palette .planePicker {
+    grid-column: 1 / -1;
+    grid-row: 3;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-template-rows: 1fr 1fr;
+    margin: 9px 0 0;
+    padding: 9px 0 0;
+    border-left: 0;
+    border-top: 1px solid var(--line);
   }
 }

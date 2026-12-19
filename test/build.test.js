@@ -15,8 +15,20 @@ test("builds pin a saved sketch and session; only explicit acceptance activates 
   const { registerBuild } = await import("../server/build.js");
   const { requestError } = await import("../server/viewer.js");
   const app = express();
+  const pairings = new Map(
+    ["phone", "other"].map((key) => [
+      key,
+      {
+        id: crypto.randomUUID(),
+        platform: "Android",
+        build: false,
+        expires: Date.now() + 60000,
+      },
+    ]),
+  );
   app.use(express.json(), (req, res, next) => {
     res.locals.network = req.get("remote");
+    res.locals.device = pairings.get(res.locals.network);
     next();
   });
   const source = db.blank();
@@ -45,23 +57,30 @@ test("builds pin a saved sketch and session; only explicit acceptance activates 
     detailImage: "data:image/jpeg;base64,Yg==",
   });
   let task;
-  registerBuild(app, () => {}, {
-    name: "Fixture",
-    connect: async (id) => ({ id, title: "Test" }),
-    build: async (id, request) => {
-      assert.equal(id, "chosen");
-      const snapshot = JSON.parse(
-        fs.readFileSync(path.join(request.folder, "sketch.json")),
-      );
-      assert.equal(snapshot.id, source);
-      const [current, legacy] = snapshot.strokes;
-      assert.equal(fs.readFileSync(current.image, "utf8"), "a");
-      assert.equal(fs.readFileSync(current.detailImage, "utf8"), "b");
-      assert.equal(legacy.detailImage, undefined);
-      task = { ...Promise.withResolvers(), ...request };
-      return { done: task.promise, stop: () => task.resolve() };
+  registerBuild(
+    app,
+    () => {},
+    {
+      name: "Fixture",
+      list: async () => [{ id: "other", title: "Second", privateData: true }],
+      connect: async (id) => ({ id, title: "Test" }),
+      build: async (id, request) => {
+        assert.equal(id, task ? "chosen" : "other");
+        if (!task) assert.match(request.text, /with SolidCraft/);
+        const snapshot = JSON.parse(
+          fs.readFileSync(path.join(request.folder, "sketch.json")),
+        );
+        assert.equal(snapshot.id, source);
+        const [current, legacy] = snapshot.strokes;
+        assert.equal(fs.readFileSync(current.image, "utf8"), "a");
+        assert.equal(fs.readFileSync(current.detailImage, "utf8"), "b");
+        assert.equal(legacy.detailImage, undefined);
+        task = { ...Promise.withResolvers(), ...request };
+        return { done: task.promise, stop: () => task.resolve() };
+      },
     },
-  });
+    pairings,
+  );
   app.use(requestError);
   const listener = app.listen(0, "127.0.0.1");
   await once(listener, "listening");
@@ -88,10 +107,56 @@ test("builds pin a saved sketch and session; only explicit acceptance activates 
   assert.equal((await post("link", data, "wifi")).status, 403);
   assert.equal((await post("link", data)).status, 200);
   assert.equal((await post("start", data, "wifi")).status, 403);
+  const status = async (remote) =>
+    (await fetch(url, { headers: { remote } })).json();
+  const phone = await status("phone");
+  assert.equal(phone.link, null);
+  assert.equal(phone.devices, undefined);
+  const grant = { id: phone.device, session: data.id, enabled: true };
+  assert.equal((await post("device", grant, "phone")).status, 403);
+  assert.equal(
+    (await post("device", { ...grant, session: "stale" })).status,
+    400,
+  );
+  assert.equal((await post("device", grant)).status, 200);
+  assert.equal((await status("phone")).link.id, data.id);
+  assert.equal((await status("")).devices.filter((d) => d.build).length, 1);
+  assert.equal((await post("device", grant, "phone")).status, 403);
+  assert.equal((await post("link", data, "phone")).status, 403);
+  assert.equal((await post("start", data, "other")).status, 403);
+  assert.equal(
+    (await post("device", { ...grant, enabled: false })).status,
+    200,
+  );
+  assert.equal((await post("start", data, "phone")).status, 403);
+  const list = () => fetch(url + "/sessions", { headers: { remote: "phone" } });
+  assert.equal((await list()).status, 403);
+  assert.equal(
+    (await post("device", { ...grant, sessions: true })).status,
+    200,
+  );
+  assert.deepEqual(await (await list()).json(), {
+    sessions: [{ id: "other", title: "Second" }],
+  });
+  assert.equal((await post("choose", { id: "new" }, "phone")).status, 400);
+  assert.equal((await post("choose", { id: "other" }, "phone")).status, 200);
+  assert.equal((await status("phone")).link.id, "other");
+  assert.equal((await status("")).link.id, "chosen");
+  assert.equal((await post("start", data, "phone")).status, 400);
   assert.equal((await post("start", { ...data, id: "other" })).status, 400);
   assert.equal((await post("start", { ...data, version: 0 })).status, 400);
   for (const action of ["reject", "accept"]) {
-    assert.equal((await post("start", data)).status, 200);
+    assert.equal(
+      (action === "reject"
+        ? await post(
+            "start",
+            { ...data, id: "other", engine: "SolidCraft" },
+            "phone",
+          )
+        : await post("start", data)
+      ).status,
+      200,
+    );
     assert.equal((await post("start", data)).status, 400);
     const json = Buffer.from('{"meshes":[{}]}');
     const glb = Buffer.alloc(20 + json.length);
@@ -105,6 +170,11 @@ test("builds pin a saved sketch and session; only explicit acceptance activates 
     task.resolve();
     const job = await get();
     assert.equal(job.state, "ready");
+    assert.equal((await status("other")).job, null);
+    assert.equal(
+      (await post("decision", { id: job.id, action }, "other")).status,
+      403,
+    );
     assert.equal(db.catalog().active, source);
     assert.equal((await post("decision", { id: job.id, action })).status, 200);
     assert.equal(
@@ -112,4 +182,11 @@ test("builds pin a saved sketch and session; only explicit acceptance activates 
       action === "accept" ? job.result : source,
     );
   }
+  assert.equal((await post("link", { id: "different" })).status, 200);
+  assert.equal((await status("phone")).remote, false);
+  pairings.get("phone").expires = 0;
+  assert.equal(
+    (await post("device", { ...grant, session: "different" })).status,
+    400,
+  );
 });

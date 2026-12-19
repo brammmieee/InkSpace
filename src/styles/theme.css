@@ -2,7 +2,6 @@
   --popup-width: 292px;
   --popup-gap: 8px;
   --palette-height: 184px;
-  --plane-height: 210px;
   --popup-background: color-mix(in srgb, var(--panel) 98%, transparent);
   --popup-shadow: 0 8px 26px #0e081866, inset 0 0 0 1px #ffffff24;
   --tile: #ffffff08;

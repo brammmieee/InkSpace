@@ -1,6 +1,31 @@
 main {
   height: 100%;
 }
+.dock.motion {
+  bottom: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(390px, 96%);
+  display: grid;
+  grid-template-columns: auto 1fr auto auto;
+  align-items: center;
+  padding: 6px;
+  gap: 6px;
+}
+.motion select {
+  grid-column: span 2;
+  min-width: 0;
+}
+.motion input {
+  grid-column: span 3;
+  width: 100%;
+  min-width: 0;
+  accent-color: var(--accent);
+  touch-action: none;
+}
+.motion output {
+  font-variant-numeric: tabular-nums;
+}
 .build {
   display: flex;
   align-items: center;

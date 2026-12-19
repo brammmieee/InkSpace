@@ -4,13 +4,11 @@ import { input } from "../../config/drawing.js";
 
 export function usePalettes(ref, canvas) {
   const [palette, setPalette] = useState(null);
-  const [planeMenu, setPlaneMenu] = useState(null);
   const showPlanes = (at) => {
     const engine = ref.current;
     if (!engine?.model || engine.drag) return;
     if (engine.tool !== "plane") engine.setTool("plane");
-    setPalette(null);
-    setPlaneMenu(at);
+    setPalette(at);
   };
   useEffect(() => {
     let timer,
@@ -27,15 +25,12 @@ export function usePalettes(ref, canvas) {
       held = null;
     };
     on("keydown", (e) => {
+      if (ref.current?.previewing) return;
       if (e.repeat || e.ctrlKey || e.altKey || e.metaKey) return;
-      if (
-        e.key === "Escape" &&
-        document.querySelector(".planePicker,.palette-shield")
-      ) {
+      if (e.key === "Escape" && document.querySelector(".palette-shield")) {
         e.preventDefault();
         e.stopImmediatePropagation();
         setPalette(null);
-        setPlaneMenu(null);
         return;
       }
       if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
@@ -46,9 +41,8 @@ export function usePalettes(ref, canvas) {
           held = null;
           showPlanes(ref.current.cursor || [innerWidth / 2, innerHeight / 2]);
         }, input.holdMs);
-      } else if (e.key !== "Shift") {
+      } else if (e.key !== "Shift" && e.code !== "Space") {
         cancel();
-        setPlaneMenu(null);
       }
     });
     on("keyup", (e) => {
@@ -58,7 +52,23 @@ export function usePalettes(ref, canvas) {
     });
     on("pointerdown", (e) => {
       consumed = false;
-      if (!e.target.closest(".planePicker")) setPlaneMenu(null);
+      if (
+        e.target === canvas.current &&
+        document.querySelector(".planePicker")
+      ) {
+        // Orbit, pan and zoom without dismissing the plane controls.
+        if (
+          e.button === 1 ||
+          (e.pointerType === "touch" && !ref.current.fingerDraw) ||
+          ref.current.spaceHeld
+        )
+          return;
+        if (e.button === 0) {
+          setPalette(null);
+          e.stopImmediatePropagation();
+          return;
+        }
+      }
       if (e.button === 2 && held) return;
       if (
         held === toolCodes.plane &&
@@ -116,7 +126,6 @@ export function usePalettes(ref, canvas) {
   }, []);
   const open = (at) => {
     if (ref.current?.model && !ref.current.drag) {
-      setPlaneMenu(null);
       setPalette(at);
     }
   };
@@ -137,7 +146,7 @@ export function usePalettes(ref, canvas) {
     window.addEventListener("keydown", show);
     return () => window.removeEventListener("keydown", show);
   }, []);
-  return { palette, setPalette, planeMenu, setPlaneMenu, showPlanes, open };
+  return { palette, setPalette, open };
 }
 
 export function dockPosition() {

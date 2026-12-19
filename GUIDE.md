@@ -19,7 +19,7 @@ Open `http://127.0.0.1:4317/`. `PORT` overrides 4317. The browser can also impor
 
 ## Build from the canvas
 
-Install OpenCode v2, configure its model, and install Sculta (`npm install -g sculta-3d@0.4.7`) or Blender. Run `inkspace --dir "$HOME/Documents/Review"` and open `http://127.0.0.1:4317/`. The agent needs access to the project folder. Build works without an MCP registration.
+Install OpenCode v2, configure its model, and give the agent access to Sculta (`npm install -g sculta-3d@0.4.7`), Blender or SolidCraft. Run `inkspace --dir "$HOME/Documents/Review"` and open `http://127.0.0.1:4317/`. The agent needs access to the project folder. Build works without an MCP registration.
 
 1. Start a sketch or import a GLB. Open the sidebar (**V**) and choose **Connect OpenCode** under the project controls on the workstation. Pick a conversation by title and ID suffix, or choose **New dedicated session**. A dedicated session keeps unrelated prompts and tool calls separate.
 2. Draw and optionally press **Enter** to label marks. Focus the sidebar's Build field to change the session or modeling tool. Add an optional instruction and press **Ctrl + Enter** (Mac: **⌘ + Enter**) or tap **Build**. The shortcut also works with the sidebar closed and sends any draft instruction. Saving alone never calls the agent.
@@ -28,7 +28,15 @@ Install OpenCode v2, configure its model, and install Sculta (`npm install -g sc
 
 The session picker lists recent top-level conversations in the exact workspace. By default this is the InkSpace data folder. Set `INKSPACE_WORKSPACE` to your coding project’s absolute path before starting InkSpace to reuse its conversations. Set `INKSPACE_OPENCODE` if the `opencode` executable isn't on the server's PATH. The link lives in `~/.inkspace/sessions/` per project, workspace and adapter. Switching tabs in OpenCode never redirects a build. To change it, focus the instruction field and click the session name.
 
-**Phone:** pair over HTTPS, then enable **Allow all paired devices to run the agent** in the workstation session picker. This grants every paired device the ability to send instructions with the session's tool permissions. Only enable it for trusted devices. It resets on server restart. Session selection stays on the workstation.
+**Phone:** pair over HTTPS. The phone sidebar shows a locked **Build** button and a device code. On the workstation link a session, open **Settings → Devices → Build access** and tick **Build** for the matching code. The phone can now send instructions and manage builds with the linked session's tool permissions. Also tick **Sessions** to let that phone list and use other conversations in this workspace. Tap the session name above the phone's instruction field to switch. This choice applies to that browser, including tabs sharing its cookie. The desktop selection stays unchanged. One build runs at a time across the project. Untick to revoke future actions. This does not cancel a running build. Changing the desktop session, stopping sharing, expiry or restarting the server clears access.
+
+### Moving assemblies
+
+Select one URDF and all its STL visual meshes together in **Import**. Use unique filenames, metres and a tree of fixed, revolute, continuous or prismatic joints. Bounded limits must include the zero pose. InkSpace converts the selected geometry and motion to a GLB revision. Keep the original CAD and URDF for physical properties, materials, collision geometry and simulation. The optional Python 3 helper `bin/urdf-to-glb.py assembly.urdf model.glb` handles adjacent binary STL files for agent builds.
+
+For coordinated linkages, export named glTF animation clips from Blender or another tool. For a single joint on a custom GLB, put `{"inkSpaceJoint":{"name":"Fold","type":"hinge","axis":[0,0,1],"min":0,"max":90}}` in the moving node's `extras`. Group rigid parts under it. The pivot is the node origin; the axis is in parent coordinates. A hinge uses degrees and a slider uses millimetres relative to rest.
+
+Open **Preview motion** in the sidebar, select a clip or joint, then play or drag the slider. Orbit and zoom while inspecting. Close to restore the original pose and resume sketching. Preview shows one motion at a time and does not solve constraints or test collisions.
 
 **Privacy and recovery:** each build stores `builds/<id>/sketch.json` with the displayed sketch, notes and paths to JPEGs and the current GLB. The agent can share these with its provider. Keep the project private. Build status is in memory; after a server restart, a completed `model.glb` can be imported manually. If a build fails, check the linked session for permissions or export errors. The OpenCode adapter uses the experimental v2 session wait API.
 
@@ -79,6 +87,10 @@ The workstation service and MCP bind only to loopback, check Host and Origin, an
 
 Press **V** and open **Settings** (gear) for the theme, connected devices and keyboard shortcuts. **Devices** shows live browser and standalone PWA sessions on this server. Each open window counts separately. Choose **Install InkSpace** or use your browser's Install app menu. The laptop must be reachable to load and save projects. Drawing, Camera, Outliner and Review fold independently and remember their state per browser origin.
 
+The installed app loads the UI from your computer on launch. It checks for changes when you return to it and once a minute while open. A dot on the sidebar button and Settings gear indicates an update. Choose **Settings → Reload to update** when ready, or **Check for updates** to check manually. **Reload InkSpace** also refreshes the current sketch when the UI is up to date. A reload requires a connection to the computer. You don't need to reinstall after a UI change.
+
+On Android, choose **Install** to launch without Chrome's controls. **Create shortcut** opens a browser tab. If Chrome disables installation, check the connection status in a regular tab and choose **Settings → Devices → Install InkSpace** for diagnostics. Never bypass a certificate warning. **Settings → Full screen** temporarily hides the browser bars until you exit full screen or reload.
+
 ## Private network pairing
 
 On a trusted private /24 network, reserve the workstation's address. Run `python3 wifi-cert.py <IPv4> <empty-private-directory> Markup-WiFi.crt` with Python cryptography installed. Set `MARKUP_WIFI_IP` and `MARKUP_TLS_DIR` to that address and directory and restart the service. Only transfer the public `.crt` through a trusted channel. The CA signing key is discarded; the workstation TLS key stays private. Regenerate and replace the trusted certificate if the address changes or after one year.
@@ -87,9 +99,11 @@ For a second private interface, generate its own certificate for that address in
 
 On Samsung, download the matching `.crt` and search Settings for **Install from device storage → CA certificate**. Verify the source before trusting it. On the computer open **V → Settings → Devices → Pair device**. Scan the QR with the phone's camera and open in Chrome. If needed, switch the address below the QR before scanning. All addresses share one single-use code, valid for two minutes. Pairing grants full viewer access, including edits and imports. Sessions last up to 30 days. **Stop sharing** or a service restart disconnects every paired device and revokes access. Remove the certificate from trusted user credentials when no longer needed.
 
-Use the S Pen for the active tool. Drag one finger to orbit and two to pan or pinch to zoom. Tap the hand to toggle finger drawing. Tap the current tool for the palette. Hold A or P, long-press the 3D plane button, or right-click it to open plane presets at the pen. The grid button beside the plane pencil opens the same settings. Tap a face or three points on the model when prompted.
+Use the S Pen for the active tool. Drag one finger to orbit and two to pan or pinch to zoom. Tap the hand to toggle finger drawing. Tap the current tool for the palette. Hold A or P, long-press the 3D plane button, or right-click it to open plane presets at the pen. Tap a face or three points on the model when prompted.
 
-With **3D plane** selected, right-click the canvas or tap the drawing palette to see the plane presets beside the drawing tools. On narrow screens the presets appear underneath. Choose an axis or View to adjust the offset, or choose Face or 3 points to pick directly on the model.
+Select **3D plane** in the drawing palette to expand it in place. The wand sets depth automatically at your first point. The cube picks a face, and the triangle uses three points. Choose XY, XZ or YZ for an axis plane. The camera icon aligns the plane to the current view, while the scan icon turns the camera perpendicular to the plane. The curved arrow resets the offset to zero.
+
+Scroll over the millimetre value or swipe it right/up to increase the offset, left/down to decrease it. Hold Shift for fine adjustments or tap the value to enter an exact distance. The control stays above the drawing tools when the palette is closed. Orbit, pan and zoom on the canvas while the plane menu is open.
 
 In **Review → Sketch**, click a mark with a grid icon to resume drawing on its original plane. This restores the camera, anchor, orientation and signed offset. For older marks, InkSpace estimates the plane from the points, falling back to a camera-facing plane for straight strokes. A hint identifies estimates.
 

@@ -1,18 +1,18 @@
 import React, { useEffect, useState } from "react";
 import { X, Smartphone } from "lucide-react";
 import { api } from "../api.js";
-import { clientId, standalone, installApp } from "../pwa.js";
+import { clientId, standalone, installApp, installCheck } from "../pwa.js";
 import { Button } from "./controls.jsx";
 import { pairingPath, pairingMinutes } from "../../config/sharing.js";
 
-export function Devices({ fail, clients, online }) {
+export function Devices({ fail, clients, online, access }) {
   const [visible, show] = useState(false);
   const [codes, setCodes] = useState([]);
   const [index, select] = useState(0);
   const pair = codes[index];
   const [sharing, setSharing] = useState(null);
   const [pending, wait] = useState(false);
-  const [instructions, setInstructions] = useState(false);
+  const [instructions, setInstructions] = useState("");
   useEffect(() => {
     if (visible && location.hostname === "127.0.0.1")
       api(pairingPath)
@@ -70,22 +70,65 @@ export function Devices({ fail, clients, online }) {
                 <strong>{client.pwa ? "PWA" : "Browser"}</strong>
               </div>
             ))}
+            {access?.devices.length > 0 && (
+              <fieldset className="build-access">
+                <legend>Build access</legend>
+                <p>
+                  {access.linked
+                    ? "Match the phone code. Build runs the linked agent with your permissions. Sessions also allows listing and using other conversations in this workspace."
+                    : "Connect an agent in the sidebar first."}
+                </p>
+                {access.devices.map(({ id, platform, build, sessions }) => (
+                  <div key={id}>
+                    <label>
+                      {platform} · {id.slice(0, 8)}
+                      <span className="spacer" />
+                      <input
+                        type="checkbox"
+                        checked={build}
+                        disabled={access.pending || !access.linked}
+                        onChange={(event) =>
+                          access.change(id, event.target.checked)
+                        }
+                      />
+                      Build
+                    </label>
+                    {build && (
+                      <label>
+                        <input
+                          type="checkbox"
+                          checked={!!sessions}
+                          disabled={access.pending}
+                          onChange={(e) =>
+                            access.change(id, true, e.target.checked)
+                          }
+                        />
+                        Sessions · {id.slice(0, 8)}
+                      </label>
+                    )}
+                  </div>
+                ))}
+              </fieldset>
+            )}
             {!standalone() && (
               <Button
                 title="Install InkSpace"
                 onClick={async () => {
-                  if (!(await installApp())) setInstructions(true);
+                  setInstructions("");
+                  try {
+                    if (!(await installApp())) {
+                      setInstructions("Checking installation…");
+                      setInstructions(await installCheck());
+                    }
+                  } catch (error) {
+                    setInstructions(error.message);
+                  }
                 }}
               >
                 Install InkSpace
               </Button>
             )}
-            {instructions && (
-              <p>
-                Open the browser menu and choose Install app or Add to Home
-                screen.
-              </p>
-            )}
+            {instructions && <p role="status">{instructions}</p>}
             {sharing?.configured && (
               <div className="network">
                 <Button

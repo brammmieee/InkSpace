@@ -1,12 +1,10 @@
 import { keys } from "../../config/shortcuts.js";
-import { dockPosition } from "../hooks/usePalettes.js";
 import { SelectionActions } from "./controls.jsx";
 import React, { useState } from "react";
 import {
   Pencil,
   Undo2,
   Redo2,
-  Grid2x2,
   Hand,
   MessageSquarePlus,
   Check,
@@ -23,8 +21,6 @@ export function ToolDock({
   redo,
   canUndo,
   canRedo,
-  planeMenu,
-  showPlanes,
 }) {
   const [finger, setFinger] = useState(false);
   const item = ui.items.find((m) => ui.selected.has(m.id));
@@ -42,15 +38,6 @@ export function ToolDock({
         {name}
         <i style={{ background: ui.color }} />
       </Button>
-      {id === "plane" && (
-        <Button
-          title="Plane settings"
-          icon={Grid2x2}
-          active={planeMenu}
-          aria-expanded={planeMenu}
-          onClick={() => showPlanes(dockPosition())}
-        />
-      )}
       <Button
         title="Finger drawing"
         className={"finger " + (finger ? "active" : "")}

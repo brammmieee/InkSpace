@@ -67,7 +67,8 @@ aside {
   position: absolute;
   right: 10px;
   top: 10px;
-  max-height: calc(100dvh - 20px);
+  /* Leave the bottom-right toggle reachable even when the drawer scrolls. */
+  max-height: calc(100dvh - 80px);
   width: min(308px, calc(100vw - 20px));
   border-radius: 14px;
   overflow: auto;
@@ -79,7 +80,7 @@ aside {
   border: 1px solid #ffffff14;
 }
 aside:has(.outliner[data-collapsed="false"], .review[data-collapsed="false"]) {
-  height: calc(100dvh - 20px);
+  height: calc(100dvh - 80px);
 }
 aside > * {
   flex-shrink: 0;
