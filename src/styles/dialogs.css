@@ -11,6 +11,7 @@
 .shade {
   position: fixed;
   inset: 0;
+  height: var(--app-height);
   background: #110d1bab;
   display: grid;
   place-items: center;
@@ -20,7 +21,7 @@ article {
   background: var(--panel);
   border: 1px solid var(--line);
   border-radius: 16px;
-  max-height: 90vh;
+  max-height: calc(var(--app-height) - 24px);
   overflow: auto;
   padding: 12px 22px 22px;
 }

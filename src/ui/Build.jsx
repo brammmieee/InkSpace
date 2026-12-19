@@ -5,6 +5,7 @@ import { api } from "../api.js";
 // Keep the draft and shortcut alive while the drawer is closed or a preview loads.
 export function useBuild({ sketch, project, busy, go, fail }) {
   const [status, set] = useState(null),
+    [quick, showQuick] = useState(false),
     [picker, pick] = useState(null),
     [open, expand] = useState(false);
   const [instruction, type] = useState(""),
@@ -13,6 +14,9 @@ export function useBuild({ sketch, project, busy, go, fail }) {
   const seen = useRef(),
     generation = useRef(0);
   const { job, link, agent, local, remote } = status || {};
+  useEffect(() => {
+    showQuick(false);
+  }, [sketch?.id]);
   useEffect(() => {
     const n = ++generation.current;
     if (!project) return;
@@ -68,6 +72,7 @@ export function useBuild({ sketch, project, busy, go, fail }) {
         instruction,
         engine,
       });
+      showQuick(false);
       expand(false);
     });
   }
@@ -86,6 +91,7 @@ export function useBuild({ sketch, project, busy, go, fail }) {
   useEffect(() => {
     const key = (e) => {
       if (e.key === "Escape") {
+        if (!picker) showQuick(false);
         pick(null);
         expand(false);
       }
@@ -98,7 +104,7 @@ export function useBuild({ sketch, project, busy, go, fail }) {
         picker ||
         pending ||
         (!local && !remote) ||
-        document.querySelector(".shade,.motion")
+        document.querySelector(".shade:not(.quick-build),.motion")
       )
         return;
       if (
@@ -204,10 +210,12 @@ export function useBuild({ sketch, project, busy, go, fail }) {
       {locked ? (
         <>
           <span>Device {status.device?.slice(0, 8)}</span>
-          <button aria-expanded={open} onClick={() => expand(!open)}>
-            <Lock size={14} /> Build
-          </button>
-          {open && (
+          {!quick && (
+            <button aria-expanded={open} onClick={() => expand(!open)}>
+              <Lock size={14} /> Build
+            </button>
+          )}
+          {(open || quick) && (
             <small>
               On your computer, open Settings → Devices and enable Build for the
               matching code. Then tap Build here to send.
@@ -254,7 +262,7 @@ export function useBuild({ sketch, project, busy, go, fail }) {
         </>
       ) : (
         <>
-          {(open || remote) && (
+          {(open || remote || quick) && (
             <div className="build-options">
               <button
                 disabled={(!local && !status.canSwitch) || pending}
@@ -273,7 +281,7 @@ export function useBuild({ sketch, project, busy, go, fail }) {
                 <option>SolidCraft</option>
                 <option value="the best available modeling tool">Auto</option>
               </select>
-              {local && (
+              {local && !quick && (
                 <button title="Collapse" onClick={() => expand(false)}>
                   <X size={14} />
                 </button>
@@ -282,12 +290,13 @@ export function useBuild({ sketch, project, busy, go, fail }) {
           )}
           {link && (
             <input
+              autoFocus={quick}
               aria-label="Build instructions"
               maxLength={2000}
               value={instruction}
-              placeholder={label}
+              placeholder={quick ? "Describe what to build…" : label}
               title={label}
-              onFocus={() => expand(true)}
+              onFocus={() => !quick && expand(true)}
               onChange={(e) => type(e.target.value)}
             />
           )}
@@ -306,8 +315,28 @@ export function useBuild({ sketch, project, busy, go, fail }) {
   );
   return {
     access,
-    controls,
-    dialog,
+    show: () => showQuick(true),
+    controls: !quick && controls,
+    dialog:
+      dialog ||
+      (quick && (
+        <div
+          className="shade quick-build"
+          onPointerDown={(e) => {
+            if (e.target === e.currentTarget) showQuick(false);
+          }}
+        >
+          <article role="dialog" aria-modal="true" aria-label="Quick Build">
+            <h3>
+              <Sparkles size={16} /> Build <span className="spacer" />
+              <button title="Close Build" onClick={() => showQuick(false)}>
+                <X size={17} />
+              </button>
+            </h3>
+            {controls}
+          </article>
+        </div>
+      )),
     state: job?.state,
     hasDraft: !!instruction && !job,
   };

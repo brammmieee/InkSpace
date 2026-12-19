@@ -51,7 +51,8 @@ svg {
   stroke-width: 1.75;
 }
 .app {
-  height: 100dvh;
+  position: relative;
+  height: calc(var(--app-height) - env(safe-area-inset-bottom, 0px));
 }
 header,
 footer,
@@ -87,9 +88,80 @@ h3,
 }
 select {
   max-width: 235px;
-  font-weight: 600;
+  font-weight: 500;
+  color: var(--text);
+  border: 1px solid var(--line);
   background: var(--deep);
-  padding-right: 6px;
+  padding-inline: 9px;
+  text-overflow: ellipsis;
+}
+select:focus-visible {
+  outline: 2px solid var(--accent);
+}
+option {
+  color: var(--text);
+  background: var(--panel);
+}
+@supports (appearance: base-select) {
+  select,
+  ::picker(select) {
+    appearance: base-select;
+  }
+  select {
+    align-items: center;
+    gap: 8px;
+    -webkit-tap-highlight-color: transparent;
+  }
+  select:open {
+    border-color: var(--accent);
+    background: var(--inset);
+  }
+  select::picker-icon {
+    content: "";
+    width: 6px;
+    height: 6px;
+    flex: none;
+    border: solid var(--accent);
+    border-width: 0 1.5px 1.5px 0;
+    transform: translateY(-2px) rotate(45deg);
+    margin-inline: auto 3px;
+  }
+  ::picker(select) {
+    min-width: max(132px, anchor-size(width));
+    margin-block: 4px;
+    padding: 4px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-tile);
+    color: var(--text);
+    background: var(--panel);
+    box-shadow: var(--popup-shadow);
+    max-width: min(420px, 94vw);
+    max-height: min(360px, 50dvh);
+    overflow: auto;
+  }
+  option {
+    padding: 8px 10px;
+    border-radius: var(--radius-control);
+    font-weight: 500;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  option:checked {
+    background: var(--active);
+    color: var(--accent);
+  }
+  option:hover,
+  option:focus-visible {
+    background: var(--tile-hover);
+  }
+  option::checkmark {
+    color: var(--accent);
+  }
+  @media (pointer: coarse) {
+    option {
+      min-height: 42px;
+    }
+  }
 }
 .online {
   font-size: 12px;

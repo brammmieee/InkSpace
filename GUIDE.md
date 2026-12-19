@@ -22,7 +22,7 @@ Open `http://127.0.0.1:4317/`. `PORT` overrides 4317. The browser can also impor
 Install OpenCode v2, configure its model, and give the agent access to Sculta (`npm install -g sculta-3d@0.4.7`), Blender or SolidCraft. Run `inkspace --dir "$HOME/Documents/Review"` and open `http://127.0.0.1:4317/`. The agent needs access to the project folder. Build works without an MCP registration.
 
 1. Start a sketch or import a GLB. Open the sidebar (**V**) and choose **Connect OpenCode** under the project controls on the workstation. Pick a conversation by title and ID suffix, or choose **New dedicated session**. A dedicated session keeps unrelated prompts and tool calls separate.
-2. Draw and optionally press **Enter** to label marks. Focus the sidebar's Build field to change the session or modeling tool. Add an optional instruction and press **Ctrl + Enter** (Mac: **⌘ + Enter**) or tap **Build**. The shortcut also works with the sidebar closed and sends any draft instruction. Saving alone never calls the agent.
+2. Draw and optionally press **Enter** to label marks. Tap the sparkle button on the bottom toolbar or focus the sidebar's Build field. Both share the same draft, session and modeling tool. Add an optional instruction and press **Ctrl + Enter** (Mac: **⌘ + Enter**) or tap **Build**. The shortcut also works with the sidebar closed and sends any draft instruction. Closing the message box keeps the draft without sending.
 3. If OpenCode requests permission, respond in that session. **Stop** interrupts the linked session. The adapter checks for a busy session before sending. Avoid using that conversation for other work during a build.
 4. The completed GLB opens automatically if you're still on the unchanged source sketch. Otherwise use **Preview**. **Compare** returns to the original with the same camera. **Accept** activates the new sketch; **Reject** returns to the original. Both revisions remain in History.
 
@@ -89,7 +89,7 @@ Press **V** and open **Settings** (gear) for the theme, connected devices and ke
 
 The installed app loads the UI from your computer on launch. It checks for changes when you return to it and once a minute while open. A dot on the sidebar button and Settings gear indicates an update. Choose **Settings → Reload to update** when ready, or **Check for updates** to check manually. **Reload InkSpace** also refreshes the current sketch when the UI is up to date. A reload requires a connection to the computer. You don't need to reinstall after a UI change.
 
-On Android, choose **Install** to launch without Chrome's controls. **Create shortcut** opens a browser tab. If Chrome disables installation, check the connection status in a regular tab and choose **Settings → Devices → Install InkSpace** for diagnostics. Never bypass a certificate warning. **Settings → Full screen** temporarily hides the browser bars until you exit full screen or reload.
+On Android, choose **Install** to launch without Chrome's controls. **Create shortcut** opens a browser tab. If Chrome disables installation, check the connection status in a regular tab and choose **Settings → Devices → Install InkSpace** for diagnostics. Never bypass a certificate warning. Tap **Full screen** at the top left of the canvas to hide the browser bars. Tap again to exit.
 
 ## Private network pairing
 

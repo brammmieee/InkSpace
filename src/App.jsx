@@ -11,6 +11,33 @@ import { useBuild } from "./ui/Build.jsx";
 import { useAppUpdate } from "./hooks/useAppUpdate.js";
 
 export function App() {
+  useEffect(() => {
+    // Android Chrome can restore its controls after fullscreenchange without
+    // resizing the layout viewport. Follow the visible area, except during zoom.
+    const vp = window.visualViewport;
+    if (!vp) return;
+    const style = document.documentElement.style;
+    let frame;
+    const sync = () => {
+      if (vp.scale === 1 && vp.height > 0)
+        style.setProperty("--visible-height", `${vp.height}px`);
+    };
+    const schedule = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(sync);
+    };
+    sync();
+    vp.addEventListener("resize", schedule);
+    window.addEventListener("resize", schedule);
+    document.addEventListener("fullscreenchange", schedule);
+    return () => {
+      cancelAnimationFrame(frame);
+      vp.removeEventListener("resize", schedule);
+      window.removeEventListener("resize", schedule);
+      document.removeEventListener("fullscreenchange", schedule);
+      style.removeProperty("--visible-height");
+    };
+  }, []);
   const [clients, setClients] = useState([]);
   const [project, setProject] = useState(null),
     [sketch, setSketch] = useState(null),

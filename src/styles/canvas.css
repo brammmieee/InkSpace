@@ -69,6 +69,24 @@ main {
 }
 .build-options select {
   flex-shrink: 0;
+  min-width: 112px;
+}
+.quick-build article {
+  width: min(420px, 96vw);
+  padding: 8px 12px 12px;
+}
+.quick-build h3 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 0 6px;
+}
+.quick-build .build {
+  padding: 0;
+  border: 0;
+}
+.quick-build input {
+  font-size: 16px;
 }
 .agent-picker {
   width: min(410px, 94vw);
@@ -91,6 +109,10 @@ main {
   .build input {
     min-height: 40px;
   }
+}
+.fullscreen-dock {
+  top: max(8px, env(safe-area-inset-top));
+  left: max(12px, env(safe-area-inset-left));
 }
 .settings {
   bottom: 12px;

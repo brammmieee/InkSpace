@@ -7,7 +7,7 @@
   width: min(var(--width), 100vw - var(--margin));
   height: var(--height);
   overflow: auto;
-  max-height: calc(100dvh - var(--margin));
+  max-height: calc(var(--app-height) - var(--margin));
   left: clamp(
     var(--popup-gap),
     var(--x) - var(--popup-width) / 2,
@@ -16,7 +16,7 @@
   top: clamp(
     var(--popup-gap),
     var(--y) - var(--palette-height) / 2,
-    100% - var(--height) - var(--popup-gap)
+    var(--app-height) - var(--height) - var(--popup-gap)
   );
 }
 .offset-dock {

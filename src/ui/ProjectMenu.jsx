@@ -1,5 +1,5 @@
 import { keys } from "../../config/shortcuts.js";
-import React, { useEffect, useRef, useState } from "react";
+import React, { useRef, useState } from "react";
 import {
   Pencil,
   Keyboard,
@@ -8,8 +8,6 @@ import {
   Settings,
   Palette,
   RefreshCw,
-  Maximize,
-  Minimize,
   RotateCw,
 } from "lucide-react";
 import { api } from "../api.js";
@@ -74,12 +72,6 @@ export function ProjectMenu({
 }) {
   const [theme, setTheme] = useState(document.documentElement.dataset.theme);
   const [settings, showSettings] = useState(false);
-  const [fullscreen, setFullscreen] = useState(!!document.fullscreenElement);
-  useEffect(() => {
-    const sync = () => setFullscreen(!!document.fullscreenElement);
-    document.addEventListener("fullscreenchange", sync);
-    return () => document.removeEventListener("fullscreenchange", sync);
-  }, []);
   return (
     <header>
       <div className="project-row">
@@ -162,25 +154,6 @@ export function ProjectMenu({
           </select>
         </label>
         <Devices {...{ fail, clients, online, access }} />
-        {document.fullscreenEnabled && (
-          <Button
-            icon={fullscreen ? Minimize : Maximize}
-            title={fullscreen ? "Exit full screen" : "Full screen"}
-            onClick={async () => {
-              try {
-                if (document.fullscreenElement) await document.exitFullscreen();
-                else
-                  await document.documentElement.requestFullscreen({
-                    navigationUI: "hide",
-                  });
-              } catch (error) {
-                fail(error.message);
-              }
-            }}
-          >
-            {fullscreen ? "Exit full screen" : "Full screen"}
-          </Button>
-        )}
         <Button icon={Keyboard} title="Keyboard shortcuts" onClick={help}>
           Keyboard shortcuts
         </Button>

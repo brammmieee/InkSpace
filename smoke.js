@@ -88,7 +88,7 @@ try {
   const button = (title) => page.locator(`button[title="${title}"]`);
   const ready = 'button[title="Drawing palette"]:enabled';
   await page.waitForSelector(ready);
-  await page.mouse.click(10, 10, { button: "right" });
+  await page.mouse.click(65, 10, { button: "right" });
   await button("Mint").click();
   await button("8 px").click();
   await button("Surface").click();
@@ -141,6 +141,14 @@ try {
   await toggleAtSamePoint(page);
   await button("Close drawer").click();
   assert.equal(await page.locator(".build").count(), 0);
+  await button("Open Build").click();
+  assert.equal(
+    await page.getByLabel("Build instructions").inputValue(),
+    "sidebar test",
+  );
+  await page.keyboard.press("Escape");
+  await page.locator(".quick-build").waitFor({ state: "hidden" });
+  assert.equal(builds.length, 1);
   await send(() => page.keyboard.press("Control+Enter"));
   await button("Toggle sidebar").click();
   assert.equal(
@@ -574,6 +582,37 @@ try {
   await phone.goto(url);
   await phone.waitForSelector(ready);
   const tap = (title) => phone.getByTitle(title, { exact: true }).tap();
+  const full = await phone
+    .getByTitle("Full screen", { exact: true })
+    .boundingBox();
+  assert(full.x < 20 && full.y < 20);
+  await tap("Full screen");
+  await tap("Exit full screen");
+  await phone.waitForFunction(() => !document.fullscreenElement);
+  // Chrome's toolbar may return after fullscreenchange, leaving the layout
+  // viewport taller than the visible portion of the page.
+  await phone.evaluate(async () => {
+    const vp = window.visualViewport;
+    const before = vp.height;
+    try {
+      Object.defineProperty(vp, "height", {
+        configurable: true,
+        value: before - 64,
+      });
+      vp.dispatchEvent(new Event("resize"));
+      await new Promise((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(resolve)),
+      );
+      for (const dock of document.querySelectorAll(
+        ".settings.dock,.project-dock",
+      ))
+        if (dock.getBoundingClientRect().bottom > vp.height)
+          throw Error("Bottom toolbar hidden by browser controls");
+    } finally {
+      delete vp.height;
+      vp.dispatchEvent(new Event("resize"));
+    }
+  });
   await tap("Drawing palette");
   await tap("3D plane");
   await phone.locator(".stage.plane").waitFor();
@@ -625,6 +664,9 @@ try {
   await tap("Done");
   await phone.locator(".palette").waitFor({ state: "hidden" });
   assert.equal(await mobileOffset.innerText(), "30 mm");
+  await tap("Open Build");
+  await phone.getByText(/On your computer/).waitFor();
+  await tap("Close Build");
   await toggleAtSamePoint(phone, true);
   await checkBuild(phone);
   const buildButton = phone
@@ -642,23 +684,26 @@ try {
   await phone.getByLabel("Modeling tool").selectOption("SolidCraft");
   await phone.getByLabel("Build instructions").fill("phone test");
   await checkBuild(phone);
-  await Promise.all([
-    phone.waitForResponse("**/api/build/start"),
-    buildButton.tap(),
-  ]);
   await tap("Use View");
   await phone.locator("aside").waitFor({ state: "hidden" });
-  const swipe = async () => {
-    for (const [type, x] of [
-      ["touchStart", 110],
-      ["touchMove", 200],
-      ["touchEnd", 0],
-    ])
-      await mobile.send("Input.dispatchTouchEvent", {
-        type,
-        touchPoints: x ? [{ x, y: 180 }] : [],
-      });
-  };
+  await tap("Open Build");
+  assert.equal(
+    await phone.getByLabel("Build instructions").inputValue(),
+    "phone test",
+  );
+  assert.equal(
+    await phone.getByLabel("Modeling tool").inputValue(),
+    "SolidCraft",
+  );
+  await Promise.all([
+    phone.waitForResponse("**/api/build/start"),
+    phone
+      .locator(".quick-build")
+      .getByRole("button", { name: "Build", exact: true })
+      .tap(),
+  ]);
+  await phone.locator(".quick-build").waitFor({ state: "hidden" });
+  const swipe = () => touchDrag(110, 180, 90, 0);
   const before = db.get(id).strokes.length;
   await swipe();
   assert.equal(db.get(id).strokes.length, before);
@@ -680,6 +725,12 @@ try {
       force: 0.5,
     });
   assert.equal((await penSave).status(), 200);
+  for (const width of [384, 360, 320]) {
+    await phone.setViewportSize({ width, height: 824 });
+    const tools = await phone.locator(".settings.dock").boundingBox();
+    const sidebar = await phone.locator(".project-dock").boundingBox();
+    assert(tools.x + tools.width <= sidebar.x, `Overlapping docks at ${width}`);
+  }
   await phone.setViewportSize({ width: 824, height: 384 });
   await tap("Finger drawing");
   await phone.locator('.finger[aria-pressed="true"]').waitFor();

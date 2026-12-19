@@ -1,7 +1,7 @@
 import { keys } from "../config/shortcuts.js";
 import { dockPosition } from "./hooks/usePalettes.js";
 import React, { useEffect, useRef, useState } from "react";
-import { PanelRight, CloudCheck } from "lucide-react";
+import { PanelRight, CloudCheck, Maximize, Minimize } from "lucide-react";
 import { Button } from "./ui/controls.jsx";
 import { SketchPanel } from "./ui/SketchPanel.jsx";
 import { Outliner } from "./ui/Outliner.jsx";
@@ -16,6 +16,34 @@ import { useAnnotations } from "./hooks/useAnnotations.js";
 import { NoteEditor } from "./ui/Annotations.jsx";
 import { Viewport } from "./viewport.js";
 import { icons, brush, input } from "../config/drawing.js";
+
+function FullscreenButton({ fail }) {
+  const [fullscreen, setFullscreen] = useState(!!document.fullscreenElement);
+  useEffect(() => {
+    const sync = () => setFullscreen(!!document.fullscreenElement);
+    document.addEventListener("fullscreenchange", sync);
+    return () => document.removeEventListener("fullscreenchange", sync);
+  }, []);
+  return (
+    <div className="fullscreen-dock dock">
+      <Button
+        icon={fullscreen ? Minimize : Maximize}
+        title={fullscreen ? "Exit full screen" : "Full screen"}
+        onClick={async () => {
+          try {
+            if (document.fullscreenElement) await document.exitFullscreen();
+            else
+              await document.documentElement.requestFullscreen({
+                navigationUI: "hide",
+              });
+          } catch (error) {
+            fail(error.message);
+          }
+        }}
+      />
+    </div>
+  );
+}
 
 const initial = {
   ...brush,
@@ -124,6 +152,7 @@ export function Workspace({
             }}
           />
           <canvas className="overlay" ref={overlay} />
+          {document.fullscreenEnabled && <FullscreenButton fail={fail} />}
           {motion ? (
             <Motion engine={engine} close={() => preview(false)} />
           ) : (
@@ -135,6 +164,7 @@ export function Workspace({
               )}
               <ToolDock
                 notes={notes}
+                build={build}
                 {...{ ui, engine, undo, redo }}
                 open={() => open(dockPosition())}
                 canUndo={canUndo}

@@ -6,7 +6,7 @@
   --width: min(360px, 100vw - 2 * var(--gap));
   width: var(--width);
   left: clamp(var(--gap), var(--x), 100vw - var(--width) - var(--gap));
-  top: clamp(var(--gap), var(--y) + var(--gap), 100dvh - 64px);
+  top: clamp(var(--gap), var(--y) + var(--gap), var(--app-height) - 64px);
   display: flex;
   background: var(--popup-background);
   box-shadow: var(--popup-shadow);

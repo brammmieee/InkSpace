@@ -1,4 +1,5 @@
 :root {
+  --app-height: min(100dvh, var(--visible-height, 100dvh));
   --popup-width: 292px;
   --popup-gap: 8px;
   --palette-height: 184px;

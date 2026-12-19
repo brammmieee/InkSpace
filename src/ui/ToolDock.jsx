@@ -7,6 +7,7 @@ import {
   Redo2,
   Hand,
   MessageSquarePlus,
+  Sparkles,
   Check,
 } from "lucide-react";
 import { modeById } from "../tools.js";
@@ -14,6 +15,7 @@ import { Button } from "./controls.jsx";
 
 export function ToolDock({
   notes,
+  build,
   ui,
   engine,
   open,
@@ -83,6 +85,13 @@ export function ToolDock({
             : notes.pending.marks.length}
         </Button>
       )}
+      <Button
+        title="Open Build"
+        aria-haspopup="dialog"
+        icon={Sparkles}
+        disabled={!ui.ready || !build.show}
+        onClick={build.show}
+      />
       <Button
         icon={Undo2}
         title="Undo (Ctrl Z)"

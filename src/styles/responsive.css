@@ -23,6 +23,9 @@
     min-width: 40px;
     min-height: 42px;
   }
+  .fullscreen-dock {
+    left: max(6px, env(safe-area-inset-left));
+  }
   .settings {
     left: 6px;
     bottom: 8px;
@@ -84,13 +87,20 @@
   .palette .keycap {
     display: none;
   }
-  @media (max-width: 365px) {
+  @media (max-width: 435px) {
     .settings > button:first-child {
       font-size: 0;
       gap: 0;
     }
     .settings > button:first-child i {
       display: none;
+    }
+  }
+  @media (max-width: 350px) {
+    .settings > button {
+      min-width: 36px;
+      padding-inline: 2px;
+      gap: 2px;
     }
   }
 }
