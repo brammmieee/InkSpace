@@ -26,6 +26,74 @@ header {
   align-items: center;
   gap: 5px;
 }
+.app > header .project-row {
+  flex-wrap: wrap;
+}
+aside header {
+  padding: 0;
+  gap: 0;
+  background: var(--panel);
+  border-bottom: 0;
+}
+.section-heading {
+  display: flex;
+  align-items: center;
+  padding-right: 6px;
+}
+.section-heading .section-toggle {
+  flex: 1;
+  min-width: 0;
+  padding-right: 6px;
+}
+.section-heading .section-toggle[aria-expanded="true"] small,
+.drawer-section:has(.build-options) .section-toggle[aria-expanded="true"] small {
+  display: none;
+}
+.section-heading:has(.section-toggle[aria-expanded="false"]) {
+  background: var(--inset);
+}
+.section-heading > button:not(.section-toggle) {
+  padding-inline: 6px;
+}
+aside #project-settings:not([hidden]) {
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--line);
+  border-top: 0;
+}
+aside .project-row {
+  gap: 6px;
+  padding: 0 10px 9px;
+}
+aside .project-row > button,
+aside .build button {
+  padding: 0 7px;
+  min-height: 31px;
+  gap: 4px;
+  font-size: 11px;
+  background: #ffffff05;
+}
+aside .project-row > button svg,
+aside .build button svg {
+  width: 14px;
+  height: 14px;
+  color: var(--accent);
+}
+aside .build button.active {
+  background: var(--tile-active);
+}
+aside .project-row > button:enabled:hover,
+aside .build button:enabled:hover {
+  background: var(--tile-hover);
+}
+aside .build {
+  padding: 0 10px 9px;
+  border: 0;
+  gap: 6px;
+}
+aside .build > input {
+  padding: 6px 7px;
+  min-height: 31px;
+}
 button[data-update] {
   position: relative;
 }
@@ -43,18 +111,51 @@ button[data-update]::after {
 #project-settings > small {
   padding: 0 7px 4px;
 }
-.project-actions select {
+.revision-picker {
   flex: 1;
+  min-width: 0;
+  position: relative;
+}
+.revision-picker span {
+  display: none;
+}
+.project-row .revision-picker select {
+  width: 100%;
   min-width: 0;
   max-width: none;
   text-overflow: ellipsis;
+}
+@supports (appearance: base-select) {
+  .revision-picker span {
+    display: block;
+    position: absolute;
+    z-index: 1;
+    inset-inline: 8px 24px;
+    top: 50%;
+    transform: translateY(-50%);
+    pointer-events: none;
+    font-size: 12px;
+    font-weight: 500;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .revision-picker select {
+    color: transparent;
+    overflow: hidden;
+    position: relative;
+  }
+  .revision-picker select::picker-icon {
+    position: absolute;
+    right: 7px;
+  }
 }
 .project-row > button,
 .project-row select {
   min-width: 31px;
   min-height: 31px;
 }
-.project-actions button {
+.app > header .project-actions button {
   background: var(--deep);
 }
 #project-settings:not([hidden]) {
@@ -78,6 +179,17 @@ button[data-update]::after {
   max-width: 60%;
 }
 @media (pointer: coarse) {
+  aside .project-row > button,
+  aside .build button,
+  aside .build > input,
+  .section-heading > button:not(.section-toggle) {
+    min-height: 40px;
+    min-width: 40px;
+    font-size: 12px;
+  }
+  .project-row .keycap {
+    display: none;
+  }
   .project-row > button,
   .project-row select,
   #project-settings > button {

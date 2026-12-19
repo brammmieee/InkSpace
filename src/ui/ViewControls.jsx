@@ -5,6 +5,7 @@ import {
   Pencil,
   Camera,
   Orbit,
+  Play,
   Maximize2,
   Palette as PaintPalette,
   Square,
@@ -14,7 +15,14 @@ import {
 import { modes, modeName } from "../tools.js";
 import { Button, DrawerSection, ToolButton } from "./controls.jsx";
 
-export function ViewControls({ ui, engine, compare, open, toggle }) {
+export function ViewControls({
+  ui,
+  engine,
+  compare,
+  open,
+  toggle,
+  previewMotion,
+}) {
   return (
     <>
       <DrawerSection name="Drawing" icon={Pencil} summary={modeName(ui.tool)}>
@@ -97,7 +105,20 @@ export function ViewControls({ ui, engine, compare, open, toggle }) {
           >
             {ui.ortho ? "Ortho" : "Persp"}
           </Button>
-          {compare}
+          {(compare || !!engine?.motions?.length) && (
+            <div className="camera-actions">
+              {compare}
+              {!!engine?.motions?.length && (
+                <Button
+                  icon={Play}
+                  title="Preview motion"
+                  onClick={previewMotion}
+                >
+                  Preview motion
+                </Button>
+              )}
+            </div>
+          )}
         </div>
       </DrawerSection>
     </>

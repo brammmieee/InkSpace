@@ -36,7 +36,7 @@ Select one URDF and all its STL visual meshes together in **Import**. Use unique
 
 For coordinated linkages, export named glTF animation clips from Blender or another tool. For a single joint on a custom GLB, put `{"inkSpaceJoint":{"name":"Fold","type":"hinge","axis":[0,0,1],"min":0,"max":90}}` in the moving node's `extras`. Group rigid parts under it. The pivot is the node origin; the axis is in parent coordinates. A hinge uses degrees and a slider uses millimetres relative to rest.
 
-Open **Preview motion** in the sidebar, select a clip or joint, then play or drag the slider. Orbit and zoom while inspecting. Close to restore the original pose and resume sketching. Preview shows one motion at a time and does not solve constraints or test collisions.
+Open **Camera → Preview motion** in the sidebar, select a clip or joint, then play or drag the slider. Orbit and zoom while inspecting. Close to restore the original pose and resume sketching. Preview shows one motion at a time and does not solve constraints or test collisions.
 
 **Privacy and recovery:** each build stores `builds/<id>/sketch.json` with the displayed sketch, notes and paths to JPEGs and the current GLB. The agent can share these with its provider. Keep the project private. Build status is in memory; after a server restart, a completed `model.glb` can be imported manually. If a build fails, check the linked session for permissions or export errors. The OpenCode adapter uses the experimental v2 session wait API.
 

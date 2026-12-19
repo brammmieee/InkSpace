@@ -52,8 +52,13 @@ aside .drawer-tools button.active,
   border-color: #ffffff38;
   color: white;
 }
-.viewControls button:nth-child(7) {
+.camera-actions {
+  display: flex;
+  gap: 6px;
   grid-column: 1 / -1;
+}
+aside .camera-actions button {
+  flex: 1;
   justify-content: center;
 }
 footer {
@@ -109,7 +114,7 @@ aside footer {
   text-overflow: ellipsis;
 }
 .section-toggle[aria-expanded="false"] {
-  background: #1e1a29;
+  background: var(--inset);
   color: #c5bdd7;
 }
 .section-content:not([hidden]) {

@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Lock, Sparkles, X } from "lucide-react";
 import { api } from "../api.js";
+import { DrawerSection } from "./controls.jsx";
 
 // Keep the draft and shortcut alive while the drawer is closed or a preview loads.
 export function useBuild({ sketch, project, busy, go, fail }) {
@@ -294,7 +295,7 @@ export function useBuild({ sketch, project, busy, go, fail }) {
               aria-label="Build instructions"
               maxLength={2000}
               value={instruction}
-              placeholder={quick ? "Describe what to build…" : label}
+              placeholder={quick || open || remote ? "Describe what to build…" : label}
               title={label}
               onFocus={() => !quick && expand(true)}
               onChange={(e) => type(e.target.value)}
@@ -316,7 +317,24 @@ export function useBuild({ sketch, project, busy, go, fail }) {
   return {
     access,
     show: () => showQuick(true),
-    controls: !quick && controls,
+    controls: !quick && (
+      <DrawerSection
+        name="Build"
+        icon={Sparkles}
+        summary={
+          locked
+            ? "Locked"
+            : job?.state ||
+              (link
+                ? engine === "the best available modeling tool"
+                  ? "Auto"
+                  : engine
+                : agent)
+        }
+      >
+        {controls}
+      </DrawerSection>
+    ),
     dialog:
       dialog ||
       (quick && (

@@ -2,6 +2,7 @@ import { keys } from "../../config/shortcuts.js";
 import React, { useRef, useState } from "react";
 import {
   Pencil,
+  Folder,
   Keyboard,
   Upload,
   X,
@@ -11,7 +12,7 @@ import {
   RotateCw,
 } from "lucide-react";
 import { api } from "../api.js";
-import { Button } from "./controls.jsx";
+import { Button, DrawerSection } from "./controls.jsx";
 import { Devices } from "./Devices.jsx";
 import { themes, applyTheme } from "../themes.js";
 
@@ -53,7 +54,7 @@ function Import({ go, fail, compact }) {
         title="Import GLB or URDF with STL files"
         onClick={() => ref.current.click()}
       >
-        {!compact && "Import GLB / URDF"}
+        {compact ? "Import" : "Import GLB / URDF"}
       </Button>
     </>
   );
@@ -72,33 +73,31 @@ export function ProjectMenu({
 }) {
   const [theme, setTheme] = useState(document.documentElement.dataset.theme);
   const [settings, showSettings] = useState(false);
-  return (
-    <header>
-      <div className="project-row">
+  const settingsButton = (
+    <Button
+      icon={Settings}
+      title="Settings"
+      data-update={update.available || undefined}
+      active={settings}
+      aria-expanded={settings}
+      aria-controls="project-settings"
+      onClick={() => showSettings(!settings)}
+    />
+  );
+  const revision = project.revisions.find(
+    (r) => r.id === sketch?.revision,
+  )?.name;
+  const row = (
+    <div className="project-row project-actions">
+      {!sketch && (
         <div className="brand">
           <img className="logo" src="/icon.svg" alt="" />
           InkSpace
         </div>
-        <Button
-          icon={Settings}
-          title="Settings"
-          data-update={update.available || undefined}
-          active={settings}
-          aria-expanded={settings}
-          aria-controls="project-settings"
-          onClick={() => showSettings(!settings)}
-        />
-        {sketch && (
-          <Button
-            title="Close drawer"
-            shortcut={keys.sidebar}
-            icon={X}
-            onClick={toggle}
-          />
-        )}
-      </div>
-      <div className="project-row project-actions">
-        {sketch && (
+      )}
+      {sketch && (
+        <div className="revision-picker">
+          <span aria-hidden="true">{revision}</span>
           <select
             aria-label="Model revision"
             value={sketch.revision}
@@ -115,22 +114,49 @@ export function ProjectMenu({
               </option>
             ))}
           </select>
-        )}
-        <Import go={go} fail={fail} compact={!!sketch} />
-        <Button
-          title="New blank canvas"
-          icon={Pencil}
-          onClick={async () => {
-            try {
-              await go((await api("blank", "POST", {})).id, true);
-            } catch (error) {
-              fail(error.message);
-            }
-          }}
+        </div>
+      )}
+      <Import go={go} fail={fail} compact={!!sketch} />
+      <Button
+        title="New blank canvas"
+        icon={Pencil}
+        onClick={async () => {
+          try {
+            await go((await api("blank", "POST", {})).id, true);
+          } catch (error) {
+            fail(error.message);
+          }
+        }}
+      >
+        {sketch ? "New" : "Sketch in 3D"}
+      </Button>
+      {!sketch && settingsButton}
+    </div>
+  );
+  return (
+    <header>
+      {sketch ? (
+        <DrawerSection
+          name="Project"
+          icon={Folder}
+          summary={revision}
+          actions={
+            <>
+              {settingsButton}
+              <Button
+                title="Close drawer"
+                shortcut={keys.sidebar}
+                icon={X}
+                onClick={toggle}
+              />
+            </>
+          }
         >
-          {!sketch && "Sketch in 3D"}
-        </Button>
-      </div>
+          {row}
+        </DrawerSection>
+      ) : (
+        row
+      )}
       <div
         id="project-settings"
         role="group"

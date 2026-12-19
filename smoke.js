@@ -98,6 +98,12 @@ try {
   const checkBuild = async (browserPage) => {
     const row = browserPage.locator("aside .build");
     await row.waitFor();
+    const header = browserPage.locator("aside header");
+    assert(
+      await header.evaluate(
+        (el) => el.scrollWidth <= el.clientWidth && el.offsetHeight <= 94,
+      ),
+    );
     assert(await row.evaluate((el) => el.scrollWidth <= el.clientWidth));
   };
   await checkBuild(page);
@@ -162,7 +168,14 @@ try {
     builds.map((b) => b.instruction),
     ["", "sidebar test", "sidebar test"],
   );
-  for (const name of ["Drawing", "Camera", "Outliner", "Review"]) {
+  for (const name of [
+    "Project",
+    "Build",
+    "Drawing",
+    "Camera",
+    "Outliner",
+    "Review",
+  ]) {
     const section = page.getByRole("button", {
       name: "Toggle " + name,
       exact: true,

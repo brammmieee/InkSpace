@@ -232,20 +232,16 @@ export function Workspace({
         <aside id="workspace-sidebar">
           {menu}
           {build.controls}
-          {!!engine?.motions?.length && (
-            <button
-              onClick={() => {
-                if (engine.drag) return;
-                engine.cancel();
-                setPalette(null);
-                preview(true);
-                toggle();
-              }}
-            >
-              Preview motion
-            </button>
-          )}
-          <ViewControls {...{ ui, engine, compare, open, toggle }} />
+          <ViewControls
+            {...{ ui, engine, compare, open, toggle }}
+            previewMotion={() => {
+              if (engine.drag) return;
+              engine.cancel();
+              setPalette(null);
+              preview(true);
+              toggle();
+            }}
+          />
           <Outliner {...ui} engine={engine} />
           <SketchPanel
             notes={notes}

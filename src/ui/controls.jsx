@@ -104,6 +104,7 @@ export function DrawerSection({
   name,
   icon: Icon,
   summary,
+  actions,
   children,
   className = "",
 }) {
@@ -114,26 +115,36 @@ export function DrawerSection({
         localStorage.getItem(`3doodle.collapsed.${name}`)) === "true",
   );
   const Arrow = collapsed ? ChevronRight : ChevronDown;
+  const heading = (
+    <button
+      className="section-toggle"
+      aria-expanded={!collapsed}
+      aria-label={`Toggle ${name}`}
+      onClick={() => {
+        setCollapsed(!collapsed);
+        localStorage.setItem(key, String(!collapsed));
+      }}
+    >
+      <Icon size={icons.section} />
+      {name}
+      <span className="spacer" />
+      <small>{summary}</small>
+      <Arrow size={icons.section} />
+    </button>
+  );
   return (
     <section
       className={`drawer-section ${className}`}
       data-collapsed={collapsed}
     >
-      <button
-        className="section-toggle"
-        aria-expanded={!collapsed}
-        aria-label={`Toggle ${name}`}
-        onClick={() => {
-          setCollapsed(!collapsed);
-          localStorage.setItem(key, String(!collapsed));
-        }}
-      >
-        <Icon size={icons.section} />
-        {name}
-        <span className="spacer" />
-        <small>{summary}</small>
-        <Arrow size={icons.section} />
-      </button>
+      {actions ? (
+        <div className="section-heading">
+          {heading}
+          {actions}
+        </div>
+      ) : (
+        heading
+      )}
       <div className="section-content" hidden={collapsed}>
         {children}
       </div>
