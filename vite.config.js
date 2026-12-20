@@ -4,6 +4,12 @@ import { join } from "node:path";
 import { defineConfig } from "vite";
 
 export default defineConfig({
+  build: {
+    license: { fileName: "THIRD_PARTY_LICENSES.md" },
+    // The viewer's CSP only permits fonts served from this origin.
+    assetsInlineLimit: (path) =>
+      /\.(woff2?|ttf)$/i.test(path) ? false : undefined,
+  },
   plugins: [
     {
       name: "inkspace-ui-version",

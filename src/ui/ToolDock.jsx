@@ -7,7 +7,7 @@ import {
   Redo2,
   Hand,
   MessageSquarePlus,
-  Sparkles,
+  Zap,
   Check,
 } from "lucide-react";
 import { modeById } from "../tools.js";
@@ -28,7 +28,7 @@ export function ToolDock({
   const item = ui.items.find((m) => ui.selected.has(m.id));
   const { id, label: name, icon: Icon } = modeById(ui.tool);
   return (
-    <div className="settings dock">
+    <div className="settings">
       <Button
         icon={Icon}
         title="Drawing palette"
@@ -87,8 +87,9 @@ export function ToolDock({
       )}
       <Button
         title="Open Build"
+        data-update={build.state || undefined}
         aria-haspopup="dialog"
-        icon={Sparkles}
+        icon={Zap}
         disabled={!ui.ready || !build.show}
         onClick={build.show}
       />

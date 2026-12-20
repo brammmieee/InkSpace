@@ -49,7 +49,7 @@ export function Help({ close }) {
           [`${keys.quick} + drag`, "Quick draw with last pencil"],
           [
             `${keys.sidebar} or ${keys.sidebarAlt} · ${toolKeys.plane} or ${keys.planeAlt}`,
-            "Toggle sidebar / 3D plane pencil",
+            "Toggle menu buttons / 3D plane pencil",
           ],
           [keys.release, "Pick a face when no plane is set"],
           [`Shift + ${keys.release}`, "Look at plane"],

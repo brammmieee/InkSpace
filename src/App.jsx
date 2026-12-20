@@ -1,11 +1,11 @@
 import { codes } from "./shortcuts.js";
 import React, { useEffect, useRef, useState } from "react";
-import { GitCompareArrows, X } from "lucide-react";
-import { api } from "./api.js";
+import { X } from "lucide-react";
+import { api, projectBase } from "./api.js";
 import { clientId, standalone } from "./pwa.js";
 import { Button } from "./ui/controls.jsx";
 import { Help } from "./ui/Help.jsx";
-import { ProjectMenu } from "./ui/ProjectMenu.jsx";
+import { ProjectMenu, SettingsSection } from "./ui/ProjectMenu.jsx";
 import { Workspace } from "./Workspace.jsx";
 import { useBuild } from "./ui/Build.jsx";
 import { useAppUpdate } from "./hooks/useAppUpdate.js";
@@ -42,7 +42,7 @@ export function App() {
   const [project, setProject] = useState(null),
     [sketch, setSketch] = useState(null),
     [proposals, setProposals] = useState([]);
-  const [side, toggle] = useState(false),
+  const [side, toggle] = useState(true),
     [online, connect] = useState(false),
     [error, fail] = useState(""),
     [help, showHelp] = useState(false);
@@ -88,7 +88,7 @@ export function App() {
     };
     window.addEventListener("keydown", sidebar);
     const events = new EventSource(
-      `/events?id=${clientId}&mode=${standalone() ? "standalone" : "browser"}`,
+      `${projectBase}/events?id=${clientId}&mode=${standalone() ? "standalone" : "browser"}`,
     );
     events.addEventListener("presence", (e) => setClients(JSON.parse(e.data)));
     events.onmessage = async () => {
@@ -117,8 +117,9 @@ export function App() {
             }
           }
         }
-      } catch {
+      } catch (error) {
         connect(false);
+        if (projectBase && error.status === 403) location.replace("/");
       }
     };
     events.onerror = () => {
@@ -140,47 +141,70 @@ export function App() {
   }, []);
   const build = useBuild({ sketch, project, busy, go, fail });
   const update = useAppUpdate(busy, build.hasDraft, fail);
-  const other = project?.sketches.findLast(
-    (s) => s.revision !== sketch?.revision,
-  );
+  function canSwitch() {
+    if (busy.current || busy.failed) {
+      fail("Save the current sketch before changing projects.");
+      return false;
+    }
+    return (
+      !build.hasDraft ||
+      window.confirm(
+        "Discard your unsent Chat or Build draft and switch projects?",
+      )
+    );
+  }
   return (
     <div className="app">
       {project && !sketch && (
         <ProjectMenu
           access={build.access}
-          {...{ project, sketch, go, online, fail, clients, update }}
+          {...{
+            project,
+            sketch,
+            go,
+            online,
+            fail,
+            clients,
+            update,
+            canSwitch,
+          }}
           help={() => showHelp(true)}
         />
       )}
       {sketch ? (
         <Workspace
           key={sketch.id}
-          build={build}
+          {...{
+            build,
+            online,
+            sketch,
+            project,
+            go,
+            side,
+            view,
+            fail,
+            proposals,
+            busy,
+          }}
           updateAvailable={update.available}
-          menu={
-            <ProjectMenu
-              access={build.access}
-              {...{ project, sketch, go, online, fail, clients, update }}
-              toggle={() => toggle(false)}
-              help={() => showHelp(true)}
-            />
-          }
-          toggle={() => toggle(!side)}
-          online={online}
-          {...{ sketch, project, go, side, view, fail, proposals, busy }}
           activate={() =>
             api("active/" + sketch.id, "POST").catch((e) => fail(e.message))
           }
-          compare={
-            other && (
-              <Button
-                title="Switch revision with same camera"
-                icon={GitCompareArrows}
-                onClick={() => go(other.id)}
-              >
-                Compare
-              </Button>
-            )
+          settings={
+            <SettingsSection
+              projectMenu={
+                <ProjectMenu
+                  access={build.access}
+                  go={go}
+                  {...{ project, sketch, fail, canSwitch, update }}
+                />
+              }
+              connection={build.connection}
+              agent={build.agent}
+              access={build.access}
+              {...{ online, fail, clients, update }}
+              help={() => showHelp(true)}
+            />
           }
         />
       ) : (

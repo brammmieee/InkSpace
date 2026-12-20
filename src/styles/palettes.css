@@ -20,8 +20,8 @@
   );
 }
 .offset-dock {
-  left: 12px;
-  bottom: 64px;
+  left: max(8px, env(safe-area-inset-left));
+  bottom: var(--menu-bottom);
 }
 .plane-offset {
   min-width: 0;
@@ -41,10 +41,6 @@ button.plane-offset {
   -webkit-touch-callout: none;
 }
 @media (pointer: coarse) {
-  .offset-dock {
-    left: 6px;
-    bottom: 66px;
-  }
   .plane-offset {
     min-height: 42px;
   }

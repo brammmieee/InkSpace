@@ -1,14 +1,5 @@
 import React, { useState } from "react";
-import {
-  Pencil,
-  Plus,
-  Link2,
-  History,
-  Sparkles,
-  SquarePen,
-  X,
-  Pin,
-} from "lucide-react";
+import { Pencil, Plus, Link2, SquarePen, X, Pin } from "lucide-react";
 import { api } from "../api.js";
 import { Annotations } from "./Annotations.jsx";
 import { Button, Visibility, DrawerSection } from "./controls.jsx";
@@ -32,27 +23,18 @@ export function SketchPanel({
   const [tab, setTab] = useState("Sketch");
   const active = project.active === sketch.id;
   return (
-    <DrawerSection
-      name="Review"
-      icon={SquarePen}
-      summary={sketch.name}
-      className="review"
-    >
+    <DrawerSection name="Review" className="review">
       <div className="tabs">
-        {[
-          ["Sketch", SquarePen],
-          ["Agent", Sparkles],
-          ["History", History],
-        ].map(([label, icon]) => (
+        {["Sketch", "Proposals", "History"].map((label) => (
           <Button
             key={label}
             title={label}
-            icon={icon}
+            aria-pressed={tab === label}
             active={tab === label}
             onClick={() => setTab(label)}
           >
             {label}
-            {label === "Agent" &&
+            {label === "Proposals" &&
               proposals.length > 0 &&
               ` (${proposals.length})`}
           </Button>
@@ -78,9 +60,7 @@ export function SketchPanel({
                 <Pencil size={icons.empty} />
                 <b>No marks yet</b>
                 <span>
-                  Hold D and drag on the model
-                  <br />
-                  to make your first mark.
+                  Choose Surface in the drawing palette and drag on the model.
                 </span>
               </div>
             )}
@@ -113,10 +93,10 @@ export function SketchPanel({
           </button>
         </>
       )}
-      {tab === "Agent" && (
+      {tab === "Proposals" && (
         <>
           <div className="row sketchname">
-            Suggestions
+            Agent layer
             <div className="spacer" />
             <Visibility
               title="Toggle proposals"

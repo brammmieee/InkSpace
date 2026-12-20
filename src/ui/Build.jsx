@@ -1,20 +1,26 @@
-import React, { useEffect, useRef, useState } from "react";
-import { Lock, Sparkles, X } from "lucide-react";
+import React, { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { Zap, X, MessageSquare, Box } from "lucide-react";
 import { api } from "../api.js";
-import { DrawerSection } from "./controls.jsx";
+
+const Chat = lazy(() => import("./Chat.jsx"));
 
 // Keep the draft and shortcut alive while the drawer is closed or a preview loads.
 export function useBuild({ sketch, project, busy, go, fail }) {
   const [status, set] = useState(null),
     [quick, showQuick] = useState(false),
-    [picker, pick] = useState(null),
-    [open, expand] = useState(false);
+    [picker, pick] = useState(null);
   const [instruction, type] = useState(""),
     [engine, choose] = useState("Sculta"),
     [pending, wait] = useState(false);
+  const [draft, setDraft] = useState("");
+  const [refresh, refreshChat] = useState(0);
   const seen = useRef(),
     generation = useRef(0);
   const { job, link, agent, local, remote } = status || {};
+  const hasChat = !!link && status.supportsChat;
+  useEffect(() => {
+    setDraft("");
+  }, [link?.id, status?.canChat]);
   useEffect(() => {
     showQuick(false);
   }, [sketch?.id]);
@@ -74,7 +80,6 @@ export function useBuild({ sketch, project, busy, go, fail }) {
         engine,
       });
       showQuick(false);
-      expand(false);
     });
   }
   function decide(action) {
@@ -94,7 +99,6 @@ export function useBuild({ sketch, project, busy, go, fail }) {
       if (e.key === "Escape") {
         if (!picker) showQuick(false);
         pick(null);
-        expand(false);
       }
       if (
         e.key !== "Enter" ||
@@ -104,6 +108,7 @@ export function useBuild({ sketch, project, busy, go, fail }) {
         job ||
         picker ||
         pending ||
+        (document.querySelector(".chat-panel") && !quick) ||
         (!local && !remote) ||
         document.querySelector(".shade:not(.quick-build),.motion")
       )
@@ -125,19 +130,34 @@ export function useBuild({ sketch, project, busy, go, fail }) {
         devices: status.devices || [],
         linked: !!link,
         pending,
-        change: (id, enabled, sessions) =>
+        supportsChat: status.supportsChat,
+        change: (id, enabled, sessions, chat, projects) =>
           run(() =>
             post("device", {
               id,
               enabled,
               sessions,
+              chat,
+              projects,
               session: link?.id ?? null,
             }),
           ),
       }
-    : null;
+    : { canProjects: status.canProjects, device: status.device, devices: [] };
   if (!sketch) return { access };
   const locked = !local && !remote;
+  function sendChat(delivery) {
+    if (!draft.trim() || !status.canChat || !hasChat || pending) return;
+    run(async () => {
+      await post("chat", {
+        id: link.id,
+        text: draft,
+        delivery,
+      });
+      setDraft("");
+      refreshChat((n) => n + 1);
+    });
+  }
   const label = link
     ? `${agent} · ${link.title} · ${link.id.slice(-6)}`
     : `Connect ${agent}`;
@@ -196,7 +216,6 @@ export function useBuild({ sketch, project, busy, go, fail }) {
               run(async () => {
                 await post(local ? "link" : "choose", { id: picker.id });
                 pick(null);
-                expand(true);
               })
             }
           >
@@ -206,22 +225,15 @@ export function useBuild({ sketch, project, busy, go, fail }) {
       </article>
     </div>
   );
-  const controls = (
+  const controls = sketch && (
     <div className="build" role="group" aria-label="Build" aria-live="polite">
       {locked ? (
         <>
           <span>Device {status.device?.slice(0, 8)}</span>
-          {!quick && (
-            <button aria-expanded={open} onClick={() => expand(!open)}>
-              <Lock size={14} /> Build
-            </button>
-          )}
-          {(open || quick) && (
-            <small>
-              On your computer, open Settings → Devices and enable Build for the
-              matching code. Then tap Build here to send.
-            </small>
-          )}
+          <small>
+            On your computer, open Settings → Devices and enable Build for the
+            matching code. Then tap Build here to send.
+          </small>
         </>
       ) : job?.state === "running" ? (
         <>
@@ -243,7 +255,7 @@ export function useBuild({ sketch, project, busy, go, fail }) {
               go(sketch.id === job.result ? job.source : job.result)
             }
           >
-            {sketch.id === job.result ? "Compare" : "Preview"}
+            {sketch.id === job.result ? "View original" : "Preview"}
           </button>
           <button
             disabled={pending}
@@ -263,31 +275,11 @@ export function useBuild({ sketch, project, busy, go, fail }) {
         </>
       ) : (
         <>
-          {(open || remote || quick) && (
-            <div className="build-options">
-              <button
-                disabled={(!local && !status.canSwitch) || pending}
-                title={label}
-                onClick={settings}
-              >
-                <span>{label}</span>
-              </button>
-              <select
-                aria-label="Modeling tool"
-                value={engine}
-                onChange={(e) => choose(e.target.value)}
-              >
-                <option>Sculta</option>
-                <option>Blender</option>
-                <option>SolidCraft</option>
-                <option value="the best available modeling tool">Auto</option>
-              </select>
-              {local && !quick && (
-                <button title="Collapse" onClick={() => expand(false)}>
-                  <X size={14} />
-                </button>
-              )}
-            </div>
+          {link && (
+            <small className="build-target" title={label}>
+              {engine === "the best available modeling tool" ? "Auto" : engine}{" "}
+              · {link.title}
+            </small>
           )}
           {link && (
             <input
@@ -295,9 +287,8 @@ export function useBuild({ sketch, project, busy, go, fail }) {
               aria-label="Build instructions"
               maxLength={2000}
               value={instruction}
-              placeholder={quick || open || remote ? "Describe what to build…" : label}
+              placeholder="Describe what to build…"
               title={label}
-              onFocus={() => !quick && expand(true)}
               onChange={(e) => type(e.target.value)}
             />
           )}
@@ -307,7 +298,7 @@ export function useBuild({ sketch, project, busy, go, fail }) {
             onClick={start}
             title={link ? `Build with ${label} · Ctrl + Enter` : label}
           >
-            <Sparkles size={15} />
+            <Zap size={15} />
             {link ? "Build" : label}
           </button>
         </>
@@ -317,24 +308,69 @@ export function useBuild({ sketch, project, busy, go, fail }) {
   return {
     access,
     show: () => showQuick(true),
-    controls: !quick && (
-      <DrawerSection
-        name="Build"
-        icon={Sparkles}
-        summary={
-          locked
-            ? "Locked"
-            : job?.state ||
-              (link
-                ? engine === "the best available modeling tool"
-                  ? "Auto"
-                  : engine
-                : agent)
-        }
-      >
-        {controls}
-      </DrawerSection>
+    original:
+      sketch && job?.result === sketch.id
+        ? project.sketches.find((s) => s.id === job.source)?.revision
+        : undefined,
+    agent,
+    connection: locked ? (
+      <small>
+        Sketching works without a connection. To use {agent}, enable Build for
+        device {status.device?.slice(0, 8)} in Settings → Devices on the
+        computer.
+      </small>
+    ) : (
+      <>
+        <strong className="settings-title">
+          {link ? "Connected session" : "No session connected"}
+        </strong>
+        <button
+          className="session-choice"
+          disabled={
+            (!local && !status.canSwitch) || pending || job?.state === "running"
+          }
+          title={label}
+          onClick={settings}
+        >
+          <MessageSquare size={16} />{" "}
+          <span>{link ? `${link.title} · ${link.id.slice(-6)}` : label}</span>
+        </button>
+        <small>
+          {!local && !status.canSwitch
+            ? "Session managed on the computer."
+            : "Changing sessions keeps the current canvas."}
+        </small>
+        <label>
+          <Box size={16} /> Modeling tool
+          <select
+            aria-label="Modeling tool"
+            value={engine}
+            onChange={(e) => choose(e.target.value)}
+          >
+            <option>Sculta</option>
+            <option>Blender</option>
+            <option>SolidCraft</option>
+            <option value="the best available modeling tool">Auto</option>
+          </select>
+        </label>
+      </>
     ),
+    chat:
+      hasChat &&
+      (status.canChat ? (
+        <Suspense fallback={<p className="chat-panel">Opening chat…</p>}>
+          <Chat
+            key={link.id}
+            {...{ link, agent, draft, setDraft, pending, refresh }}
+            send={sendChat}
+          />
+        </Suspense>
+      ) : (
+        <p className="chat-panel">
+          On your computer enable Chat in Settings → Devices for device{" "}
+          {status.device?.slice(0, 8)}.
+        </p>
+      )),
     dialog:
       dialog ||
       (quick && (
@@ -346,7 +382,7 @@ export function useBuild({ sketch, project, busy, go, fail }) {
         >
           <article role="dialog" aria-modal="true" aria-label="Quick Build">
             <h3>
-              <Sparkles size={16} /> Build <span className="spacer" />
+              <Zap size={16} /> Build <span className="spacer" />
               <button title="Close Build" onClick={() => showQuick(false)}>
                 <X size={17} />
               </button>
@@ -356,6 +392,6 @@ export function useBuild({ sketch, project, busy, go, fail }) {
         </div>
       )),
     state: job?.state,
-    hasDraft: !!instruction && !job,
+    hasDraft: !!draft || (!!instruction && !job),
   };
 }

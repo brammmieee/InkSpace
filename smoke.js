@@ -66,12 +66,63 @@ try {
   });
   const device = { id: crypto.randomUUID(), platform: "Android", build: false };
   const linked = {
+    supportsChat: true,
+    canChat: true,
     devices: [device],
     local: true,
     agent: "OpenCode",
     link: { id: "fixture", title: "Test" },
   };
   const builds = [];
+  const prompts = [];
+  await page.route("**/api/build/chat*", (route) => {
+    if (new URL(route.request().url()).searchParams.has("cursor"))
+      return route.fulfill({
+        json: {
+          messages: [{ id: "old", role: "user", text: "Older question" }],
+        },
+      });
+    if (route.request().method() === "POST") {
+      prompts.push(route.request().postDataJSON());
+      return route.fulfill({ json: linked });
+    }
+    return route.fulfill({
+      json: {
+        older: "fixture",
+        messages: [
+          { role: "user", id: "request", text: "**Example request**" },
+          {
+            role: "assistant",
+            id: "answer",
+            text: [
+              "## Example reply",
+              "",
+              "- [x] ~~Done~~",
+              "",
+              "> *Quote* and `code`",
+              "",
+              "| Part | Count |",
+              "| --- | ---: |",
+              "| Bracket | 2 |",
+              "",
+              "```js",
+              "const example = 'some long text to scroll '.repeat(40);",
+              "```",
+              "",
+              "Force $F=ma$.[^1]",
+              "",
+              "[Docs](https://example.org) [Unsafe](javascript:alert(1))",
+              "![Diagram](https://example.org/diagram.png)",
+              "",
+              "<details><summary>More</summary>Text</details><script>alert(1)</script>",
+              "",
+              "[^1]: Footnote text",
+            ].join("\n"),
+          },
+        ],
+      },
+    });
+  });
   await page.route("**/api/build/device", (route) => {
     const body = route.request().postDataJSON();
     assert.equal(body.id, device.id);
@@ -93,21 +144,121 @@ try {
   await button("8 px").click();
   await button("Surface").click();
   assert.equal(await page.locator(".palette").count(), 0);
-  await page.keyboard.press("n");
-  await page.waitForSelector("aside");
-  const checkBuild = async (browserPage) => {
-    const row = browserPage.locator("aside .build");
-    await row.waitFor();
+  await page.waitForSelector(".drawer-rail");
+  const drawer = (p, name) =>
+    p.locator(`.drawer-rail button[aria-controls="drawer-${name}"]`);
+  assert.equal(await page.locator(".drawer-panels").isVisible(), false);
+  const checkProject = async (browserPage) => {
     const header = browserPage.locator("aside header");
+    await header.waitFor();
     assert(
       await header.evaluate(
-        (el) => el.scrollWidth <= el.clientWidth && el.offsetHeight <= 94,
+        (el) => el.scrollWidth <= el.clientWidth && el.offsetHeight <= 210,
       ),
     );
+  };
+  await drawer(page, "Project").click();
+  await checkProject(page);
+  assert.equal(await page.locator(".session-choice").isVisible(), false);
+  await drawer(page, "Connection").click();
+  await page.locator(".session-choice").waitFor();
+  await drawer(page, "Review").click();
+  assert.equal(await page.locator("aside header").isVisible(), false);
+  assert.equal(await page.locator("aside .build").count(), 0);
+  const checkBuild = async (browserPage) => {
+    const row = browserPage.locator(".quick-build .build");
+    await row.waitFor();
     assert(await row.evaluate((el) => el.scrollWidth <= el.clientWidth));
   };
-  await checkBuild(page);
+  assert.deepEqual(
+    await page
+      .locator(".drawer-rail button")
+      .evaluateAll((nodes) => nodes.map((el) => el.getAttribute("aria-label"))),
+    [
+      "Project",
+      "Camera",
+      "Outliner",
+      "Review",
+      "OpenCode",
+      "Chat",
+      "Settings",
+    ].map((name) => "Toggle " + name),
+  );
+  await drawer(page, "Chat").click();
+  await page.getByText("Example reply").waitFor();
+  const log = page.getByRole("log");
+  await log.evaluate((el) => (el.scrollTop = 0));
+  await log.getByText("Older question").waitFor();
+  await page.getByTitle("Refresh chat").click();
+  await log.getByText("Older question").waitFor();
+  for (const selector of [
+    "h2",
+    "strong",
+    "li input:checked",
+    "del",
+    "blockquote em",
+    "table td",
+    "pre code.language-js",
+    ".katex",
+    "details summary",
+  ]) {
+    assert(await log.locator(selector).count(), selector);
+  }
+  assert.equal(
+    await log.locator("script,img,a[href^='javascript:']").count(),
+    0,
+  );
+  assert.equal(
+    await log.locator("a[href='https://example.org']").getAttribute("rel"),
+    "noopener noreferrer",
+  );
+  const beforeFootnote = page.url();
+  const footnote = log.locator("sup a").first();
+  assert(
+    await footnote.evaluate((a) => !!document.getElementById(a.hash.slice(1))),
+  );
+  await footnote.click();
+  assert.equal(page.url(), beforeFootnote);
+  assert(await log.evaluate((el) => el.scrollWidth === el.clientWidth));
+  const drawerWidth = async () =>
+    (await page.locator(".drawer-panels").boundingBox()).width;
+  const grip = page.getByRole("separator", { name: "Resize drawers" });
+  assert.equal(await drawerWidth(), 480);
+  const gripBox = await grip.boundingBox();
+  const gripY = gripBox.y + gripBox.height / 2;
+  await page.mouse.move(gripBox.x + 7, gripY);
+  await page.mouse.down();
+  await page.mouse.move(gripBox.x - 93, gripY, { steps: 5 });
+  await page.mouse.up();
+  assert.equal(await drawerWidth(), 580);
+  await grip.press("ArrowRight");
+  assert.equal(await drawerWidth(), 564);
+  await drawer(page, "Chat").click();
+  assert.equal(await page.locator(".drawer-panels").isVisible(), false);
+  await drawer(page, "Chat").click();
+  assert.equal(await drawerWidth(), 564);
+  await grip.dblclick();
+  assert.equal(await drawerWidth(), 480);
+  const promptBox = page.getByLabel("Chat prompt");
+  await promptBox.fill("First");
+  await promptBox.press("Control+Enter");
+  await page.waitForFunction(
+    () => document.querySelector(".chat-panel textarea")?.value === "",
+  );
+  await promptBox.fill("Next");
+  await page.getByRole("button", { name: "Queue", exact: true }).click();
+  await page.waitForFunction(
+    () => document.querySelector(".chat-panel textarea")?.value === "",
+  );
+  assert.deepEqual(prompts, [
+    { id: "fixture", text: "First", delivery: "steer" },
+    { id: "fixture", text: "Next", delivery: "queue" },
+  ]);
+  assert.equal(builds.length, 0);
+  await drawer(page, "Review").click();
+  assert.equal(await drawerWidth(), 300);
   if (process.env.SMOKE_MOTION) {
+    await drawer(page, "Camera").click();
     await page.getByText("Preview motion", { exact: true }).click();
     const position = page.getByLabel("Motion position");
     await position.press("End");
@@ -115,37 +266,20 @@ try {
     await button("Play motion").click();
     await button("Pause motion").click();
     await button("Exit motion and restore model").click();
-    await button("Toggle sidebar").click();
-    await checkBuild(page);
+    await drawer(page, "Review").click();
   }
   const send = async (action) => {
     await Promise.all([page.waitForResponse("**/api/build/start"), action()]);
   };
   await send(() => page.keyboard.press("Control+Enter"));
+  await button("Open Build").click();
   await page.getByLabel("Build instructions").fill("sidebar test");
   await checkBuild(page);
-  const toggleAtSamePoint = async (browserPage, touch = false) => {
-    const toggle = browserPage.getByTitle("Toggle sidebar", { exact: true });
-    const box = await toggle.boundingBox();
-    const press = () => {
-      const x = box.x + box.width / 2,
-        y = box.y + box.height / 2;
-      return touch
-        ? browserPage.touchscreen.tap(x, y)
-        : browserPage.mouse.click(x, y);
-    };
-    for (const expanded of [true, false, true]) {
-      if ((await toggle.getAttribute("aria-expanded")) !== String(expanded))
-        await press();
-      await browserPage
-        .locator(`button[title="Toggle sidebar"][aria-expanded="${expanded}"]`)
-        .waitFor();
-      assert.deepEqual(await toggle.boundingBox(), box);
-      assert.equal(await browserPage.locator("aside").isVisible(), expanded);
-    }
-  };
-  await toggleAtSamePoint(page);
-  await button("Close drawer").click();
+  assert.equal(await button("Toggle sidebar").count(), 0);
+  assert.equal(await button("Close drawer").count(), 0);
+  await button("Close Build").click();
+  await page.keyboard.press("n");
+  await page.locator(".drawer-rail").waitFor({ state: "hidden" });
   assert.equal(await page.locator(".build").count(), 0);
   await button("Open Build").click();
   assert.equal(
@@ -156,7 +290,8 @@ try {
   await page.locator(".quick-build").waitFor({ state: "hidden" });
   assert.equal(builds.length, 1);
   await send(() => page.keyboard.press("Control+Enter"));
-  await button("Toggle sidebar").click();
+  await page.keyboard.press("n");
+  await button("Open Build").click();
   assert.equal(
     await page.getByLabel("Build instructions").inputValue(),
     "sidebar test",
@@ -168,22 +303,15 @@ try {
     builds.map((b) => b.instruction),
     ["", "sidebar test", "sidebar test"],
   );
-  for (const name of [
-    "Project",
-    "Build",
-    "Drawing",
-    "Camera",
-    "Outliner",
-    "Review",
-  ]) {
-    const section = page.getByRole("button", {
-      name: "Toggle " + name,
-      exact: true,
-    });
+  for (const name of ["Settings", "Review", "Camera", "Outliner"]) {
+    const section = drawer(page, name);
+    if ((await section.getAttribute("aria-expanded")) === "false")
+      await section.click();
     await section.click();
     assert.equal(await section.getAttribute("aria-expanded"), "false");
     await section.click();
     assert.equal(await section.getAttribute("aria-expanded"), "true");
+    assert.equal(await page.locator(".drawer-section:visible").count(), 1);
   }
   assert.equal(
     await page.evaluate(async () => !!(await navigator.serviceWorker.ready)),
@@ -214,10 +342,6 @@ try {
     Tab: "Edit",
   })) {
     await page.keyboard.press(key);
-    assert.equal(
-      await page.locator(".drawer-tools .active").getAttribute("title"),
-      `Use ${label}`,
-    );
     await page.keyboard.press("y");
     await page.waitForSelector(`button[title="${label}"].active`);
     assert.equal(
@@ -279,7 +403,7 @@ try {
   assert.equal(result[2].mimeType, "image/jpeg");
   assert.notEqual(result[1].data, result[2].data);
   const visible = async () =>
-    parseInt(await page.locator("footer").innerText());
+    parseInt(await page.locator("aside footer").textContent());
   const total = await visible();
   await page.keyboard.press("q");
   await page.mouse.click(565, 447);
@@ -308,7 +432,8 @@ try {
     parts: first.parts,
     points: [first.start, first.end],
   });
-  await button("Agent").click();
+  await drawer(page, "Review").click();
+  await button("Proposals").click();
   await page.getByText("Test highlight").waitFor();
   await button("Toggle proposals").click();
   await button("Dismiss proposal").click();
@@ -334,6 +459,7 @@ try {
   assert.equal((await read()).strokes.length, 2);
   await saved(() => page.keyboard.press("Control+z"));
   assert.equal((await read()).strokes.length, 4);
+  await drawer(page, "Review").click();
   await saved(() => button("Delete stroke").last().click());
   await page.keyboard.press("t");
   await page.mouse.click(565, 442);
@@ -347,13 +473,16 @@ try {
   await page.mouse.down({ button: "middle" });
   await page.mouse.move(450, 320);
   await page.mouse.up({ button: "middle" });
+  await drawer(page, "Camera").click();
   await button("Reset view").click();
+  const image = page.waitForEvent("download");
+  await button("Save image").click();
+  assert.equal((await image).suggestedFilename(), "InkSpace.jpg");
   if (process.env.SCREENSHOT)
     await page.screenshot({ path: process.env.SCREENSHOT });
   await page.reload();
   await page.waitForSelector(ready);
-  await page.keyboard.press("n");
-  await page.waitForSelector("aside");
+  await page.waitForSelector(".drawer-rail");
   assert.equal(await button("Recall drawing view").count(), 4);
   assert.equal((await read()).strokes.length, 4);
   const second = await b.newPage();
@@ -376,12 +505,14 @@ try {
     /fixture=paired/,
   );
   assert.equal(await button("Devices").isVisible(), false);
-  await button("Settings").click();
+  await page.getByRole("button", { name: "Toggle Settings" }).click();
   await page.getByLabel("Theme", { exact: true }).waitFor();
   await button("Keyboard shortcuts").waitFor();
   await button("Full screen").click();
   await button("Exit full screen").click();
   await page.waitForFunction(() => !document.fullscreenElement);
+  await page.locator('#project-settings [title="Full screen"]').waitFor();
+  await page.getByText("Updates & reload").click();
   await button("Reload InkSpace").waitFor();
   await button("Devices").click();
   const permission = page.locator(".build-access input").first();
@@ -397,16 +528,18 @@ try {
     () => document.querySelectorAll(".device").length === 2,
   );
   await button("Close devices").click();
-  await button("Settings").click();
+  await page.getByRole("button", { name: "Toggle Settings" }).click();
   await second.waitForSelector(ready);
-  await second.keyboard.press("n");
+  await drawer(second, "Review").click();
+  await drawer(page, "Review").click();
   await saved(() => button("Delete stroke").last().click());
   await second.waitForFunction(
     () =>
       document.querySelectorAll('button[title="Recall drawing view"]')
         .length === 3,
   );
-  await second.getByTitle("Settings", { exact: true }).click();
+  await second.getByRole("button", { name: "Toggle Settings" }).click();
+  await second.getByText("Updates & reload").click();
   await second.getByTitle("Check for updates").click();
   await second.getByText("Up to date", { exact: true }).waitFor();
   const revision = second.url();
@@ -431,14 +564,24 @@ try {
     (id) => location.hash.slice(1) !== id && !!location.hash,
     id,
   );
-  await button("Switch revision with same camera").waitFor();
   await page.waitForSelector(ready);
+  await drawer(page, "Camera").click();
+  const compared = page.url();
+  await button("Compare revisions").click();
+  const divider = page.getByRole("slider", { name: "Comparison divider" });
+  await divider.press("ArrowRight");
+  assert.equal(await divider.getAttribute("aria-valuenow"), "55");
+  await button("Close comparison").click();
+  assert.equal(page.url(), compared);
   assert.equal((await read()).sketch, id);
-  await button("Switch revision with same camera").click();
+  await drawer(page, "Project").click();
+  await page.getByLabel("Model revision").selectOption(db.get(id).revision);
   await page.waitForFunction((id) => location.hash.slice(1) === id, id);
   await page.waitForSelector(ready);
+  await drawer(page, "Review").click();
   await button("Recall drawing view").first().waitFor();
   assert.equal(await button("Recall drawing view").count(), 3);
+  await drawer(page, "Review").click();
   await page.keyboard.press("p");
   await page.waitForSelector(".stage.plane");
   assert.equal(
@@ -485,6 +628,7 @@ try {
     .getByText("Pick a face", { exact: true })
     .waitFor({ state: "hidden" });
   await page.keyboard.press("q");
+  await drawer(page, "Review").click();
   await button("Recall drawing view").last().click();
   await page.locator(".stage.plane").waitFor();
   assert.equal(await button("Plane settings").count(), 0);
@@ -493,6 +637,26 @@ try {
   assert.equal(await scrub.innerText(), "40 mm");
   await page.keyboard.press("Escape");
   assert(a.points.every((p) => Math.abs(p[1] - a.view.target[1]) < 1e-6));
+  const gridView = () =>
+    page.screenshot({ clip: { x: 140, y: 150, width: 550, height: 310 } });
+  const grid = await gridView();
+  await page.keyboard.press("e");
+  await page.locator(".stage.erase").waitFor();
+  assert(
+    grid.equals(await gridView()),
+    "Eraser keeps the drawing grid visible",
+  );
+  assert.equal(await scrub.innerText(), "40 mm");
+  await page.keyboard.press("e");
+  await page.locator(".stage.plane").waitFor();
+  assert.equal(await scrub.innerText(), "40 mm");
+  await page.keyboard.press("Escape");
+  await page.locator(".stage.select").waitFor();
+  await page.keyboard.press("e");
+  assert.equal(await scrub.count(), 0);
+  assert(!grid.equals(await gridView()), "Eraser keeps a hidden grid hidden");
+  await page.keyboard.press("e");
+  await drawer(page, "Camera").click();
   await button("Reset view").click();
   const beforeDepth = db.get(id).version;
   await page.keyboard.press("f");
@@ -566,6 +730,8 @@ try {
   phone.on("pageerror", (e) => errors.push(e));
   let choice = linked.link;
   const mobileStatus = () => ({
+    supportsChat: true,
+    canChat: !!device.chat,
     canSwitch: device.build,
     local: false,
     remote: device.build,
@@ -595,13 +761,15 @@ try {
   await phone.goto(url);
   await phone.waitForSelector(ready);
   const tap = (title) => phone.getByTitle(title, { exact: true }).tap();
-  const full = await phone
-    .getByTitle("Full screen", { exact: true })
-    .boundingBox();
-  assert(full.x < 20 && full.y < 20);
+  assert.equal(
+    await phone.getByTitle("Full screen", { exact: true }).isVisible(),
+    false,
+  );
+  await drawer(phone, "Settings").tap();
   await tap("Full screen");
   await tap("Exit full screen");
   await phone.waitForFunction(() => !document.fullscreenElement);
+  await drawer(phone, "Settings").tap();
   // Chrome's toolbar may return after fullscreenchange, leaving the layout
   // viewport taller than the visible portion of the page.
   await phone.evaluate(async () => {
@@ -616,9 +784,7 @@ try {
       await new Promise((resolve) =>
         requestAnimationFrame(() => requestAnimationFrame(resolve)),
       );
-      for (const dock of document.querySelectorAll(
-        ".settings.dock,.project-dock",
-      ))
+      for (const dock of document.querySelectorAll(".bottom-bar,.drawer-rail"))
         if (dock.getBoundingClientRect().bottom > vp.height)
           throw Error("Bottom toolbar hidden by browser controls");
     } finally {
@@ -677,36 +843,69 @@ try {
   await tap("Done");
   await phone.locator(".palette").waitFor({ state: "hidden" });
   assert.equal(await mobileOffset.innerText(), "30 mm");
+  await tap("Drawing palette");
+  await tap("Eraser");
+  await phone.locator(".stage.erase").waitFor();
+  assert.equal(await mobileOffset.innerText(), "30 mm");
+  await phone.keyboard.press("e");
+  await phone.locator(".stage.plane").waitFor();
   await tap("Open Build");
-  await phone.getByText(/On your computer/).waitFor();
+  await phone
+    .getByText(`Device ${device.id.slice(0, 8)}`, { exact: true })
+    .waitFor();
+  await phone
+    .locator(".quick-build")
+    .getByText(/On your computer/)
+    .waitFor();
   await tap("Close Build");
-  await toggleAtSamePoint(phone, true);
-  await checkBuild(phone);
-  const buildButton = phone
-    .locator("aside")
-    .getByRole("button", { name: "Build", exact: true });
-  await buildButton.tap();
-  await phone.getByText(`Device ${device.id.slice(0, 8)}`).waitFor();
-  await phone.getByText(/On your computer/).waitFor();
+  await phone.locator(".drawer-rail").waitFor();
+  assert.equal(await phone.locator(".drawer-resize").isVisible(), false);
+  await drawer(phone, "Project").tap();
+  await checkProject(phone);
+  await phone.touchscreen.tap(15, 105);
+  assert.equal(await phone.locator(".drawer-panels").isVisible(), false);
+  await drawer(phone, "Review").tap();
+  const checkLargeDrawer = async () => {
+    const box = await phone.locator(".drawer-panels").boundingBox();
+    const rail = await phone.locator(".drawer-rail").boundingBox();
+    const toolbar = await phone.locator(".bottom-bar").boundingBox();
+    assert.equal(box.x, 8);
+    assert.equal(box.y, rail.y);
+    assert.equal(box.x + box.width, rail.x - 6);
+    assert.equal(box.y + box.height, toolbar.y - 10);
+  };
+  const closeDrawer = () => phone.locator(".section-toggle:visible").tap();
+  await checkLargeDrawer();
+  assert.equal(await phone.locator("aside .build").count(), 0);
   device.build = true;
   // Trigger the same server update event as workstation approval.
   assert((await fetch(`${url}/api/active/${id}`, { method: "POST" })).ok);
-  await phone.locator(".build-options button").first().tap();
+  await drawer(phone, "Chat").tap();
+  await checkLargeDrawer();
+  await phone.getByText(/enable Chat in Settings/).waitFor();
+  assert.equal(await phone.getByLabel("Chat prompt").count(), 0);
+  await closeDrawer();
+  await drawer(phone, "Connection").tap();
+  await phone.locator(".session-choice").tap();
   await phone.getByLabel("Agent session").selectOption(secondSession.id);
   await phone.getByRole("button", { name: "Connect", exact: true }).tap();
   await phone.getByLabel("Modeling tool").selectOption("SolidCraft");
+  await tap("Open Build");
   await phone.getByLabel("Build instructions").fill("phone test");
   await checkBuild(phone);
-  await tap("Use View");
-  await phone.locator("aside").waitFor({ state: "hidden" });
+  await tap("Close Build");
+  await tap("Drawing palette");
+  await tap("View");
+  await phone.locator(".drawer-panels").waitFor({ state: "hidden" });
+  assert(await drawer(phone, "Camera").isVisible());
   await tap("Open Build");
   assert.equal(
     await phone.getByLabel("Build instructions").inputValue(),
     "phone test",
   );
-  assert.equal(
-    await phone.getByLabel("Modeling tool").inputValue(),
-    "SolidCraft",
+  assert.match(
+    await phone.locator(".quick-build .build-target").innerText(),
+    /SolidCraft/,
   );
   await Promise.all([
     phone.waitForResponse("**/api/build/start"),
@@ -740,11 +939,26 @@ try {
   assert.equal((await penSave).status(), 200);
   for (const width of [384, 360, 320]) {
     await phone.setViewportSize({ width, height: 824 });
-    const tools = await phone.locator(".settings.dock").boundingBox();
-    const sidebar = await phone.locator(".project-dock").boundingBox();
-    assert(tools.x + tools.width <= sidebar.x, `Overlapping docks at ${width}`);
+    const tools = await phone.locator(".bottom-bar .settings").boundingBox();
+    const sidebar = await phone.locator(".drawer-rail").boundingBox();
+    assert(
+      sidebar.y + sidebar.height <= tools.y,
+      `Overlapping docks at ${width}`,
+    );
+    assert.equal(sidebar.y, 8);
+    assert.equal(sidebar.x + sidebar.width, width - 8);
+    assert(tools.y + tools.height <= 824 && tools.x + tools.width <= width - 8);
   }
   await phone.setViewportSize({ width: 824, height: 384 });
+  await drawer(phone, "Outliner").tap();
+  await checkLargeDrawer();
+  await closeDrawer();
+  assert.equal(
+    await phone
+      .locator(".drawer-rail")
+      .evaluate((el) => el.scrollHeight <= el.clientHeight),
+    true,
+  );
   await tap("Finger drawing");
   await phone.locator('.finger[aria-pressed="true"]').waitFor();
   const touchSave = savedMobile();
@@ -781,18 +995,22 @@ try {
     parts: first.parts,
   });
   assert.equal((await read()).proposals.at(-1).annotation, note.id);
+  await drawer(page, "Review").click();
   await button("Check clearance").dblclick();
   await editor.fill("Adjust clearance");
   await saved(() => page.keyboard.press("Enter"));
   await button("Add marks").click();
+  await drawer(page, "Review").click();
   await page.keyboard.press("s");
   await saved(() => draw(240, 190, 490, 320));
   await page.keyboard.press("Enter");
   assert.equal((await read()).annotations[0].strokes.length, before + 3);
+  await drawer(page, "Review").click();
   await button("Number markers").click();
   await button("Toggle annotation visibility").click();
   await button("Undo (Ctrl Z)").click();
   assert.equal((await read()).annotations[0].strokes.length, before + 3);
+  await drawer(page, "Review").click();
   await button("Toggle annotation").click();
   await saved(() => page.getByLabel("Move mark").last().selectOption(""));
   assert.equal((await read()).annotations[0].strokes.length, before + 2);
@@ -810,7 +1028,7 @@ try {
   await saved(() => page.keyboard.press("z"));
   await page.reload();
   await page.waitForSelector(ready);
-  await page.keyboard.press("n");
+  await drawer(page, "Review").click();
   await button("Adjust clearance").waitFor();
   assert.equal((await read()).annotations[0].id, note.id);
   const assembly = `<robot name="test"><link name="base"/><link name="arm">
@@ -836,8 +1054,7 @@ endsolid arm`;
   ]);
   await page.waitForFunction((old) => location.hash !== old, "#" + id);
   await page.waitForSelector(ready);
-  if (!(await page.locator("aside").isVisible()))
-    await button("Toggle sidebar").click();
+  await drawer(page, "Camera").click();
   await page.getByText("Preview motion", { exact: true }).click();
   await page
     .locator(".motion option")
@@ -845,6 +1062,15 @@ endsolid arm`;
     .waitFor({ state: "attached" });
   await page.getByLabel("Motion position").press("End");
   await page.locator(".motion output").getByText("90 °").waitFor();
+  await button("Exit motion and restore model").click();
+  await drawer(page, "Camera").click();
+  await button("Save animation").click();
+  const video = page.waitForEvent("download", { timeout: 20000 });
+  await page.getByText("Download animation", { exact: true }).click();
+  const download = await video;
+  assert.match(download.suggestedFilename(), /^InkSpace\.(webm|mp4)$/);
+  assert(readFileSync(await download.path()).length > 1000);
+  if (process.env.SMOKE_VIDEO) await download.saveAs(process.env.SMOKE_VIDEO);
   await button("Exit motion and restore model").click();
   assert.equal(errors.length, 0);
   console.log(

@@ -37,7 +37,6 @@ export function Outliner({ items, hidden, selected, engine }) {
   return (
     <DrawerSection
       name="Outliner"
-      icon={Boxes}
       summary={`${items.length} parts`}
       className="outliner"
     >

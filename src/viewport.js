@@ -272,7 +272,7 @@ export class Viewport {
         m.original = null;
       }
       const id = m.userData.info.id;
-      if (this.selected.has(id) || agent.has(id)) {
+      if (!this.previewing && (this.selected.has(id) || agent.has(id))) {
         m.original = m.material;
         m.material = m.material.clone();
         const c = m.material.emissive || m.material.color;
@@ -312,7 +312,26 @@ export class Viewport {
       );
       this.camera.updateProjectionMatrix();
     }
-    this.renderer.render(this.scene, this.camera);
+    if (this.comparison) {
+      // Scissor both passes in the same viewport so the camera stays aligned.
+      const x = Math.round(this.w * this.split);
+      const renderer = this.renderer;
+      renderer.setScissorTest(true);
+      try {
+        this.model.visible = false;
+        this.comparison.visible = true;
+        renderer.setScissor(0, 0, x, this.h);
+        renderer.render(this.scene, this.camera);
+        this.model.visible = true;
+        this.comparison.visible = false;
+        renderer.setScissor(x, 0, this.w - x, this.h);
+        renderer.render(this.scene, this.camera);
+      } finally {
+        renderer.setScissorTest(false);
+        this.model.visible = true;
+        this.comparison.visible = false;
+      }
+    } else this.renderer.render(this.scene, this.camera);
     drawOverlay(this);
   }
   snapshot() {
@@ -344,11 +363,13 @@ export class Viewport {
   }
   setTool(tool) {
     this.cancel();
+    // Erasing preserves the current drawing context, including a hidden grid.
+    if (tool !== "erase") this.planeActive = tool === "plane";
     this.tool = tool;
     if (pencils.includes(tool)) this.pencil = tool;
     if (this.drawingPlane.grid)
-      this.drawingPlane.grid.visible = tool === "plane";
-    this.update({ tool });
+      this.drawingPlane.grid.visible = !!this.planeActive;
+    this.update({ tool, planeActive: this.planeActive });
     this.draw();
   }
   resetDepth() {

@@ -1,11 +1,11 @@
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { acceleratedRaycast, computeBoundsTree } from "three-mesh-bvh";
 import { scene } from "../../config/scene.js";
-import { api } from "../api.js";
+import { api, projectBase } from "../api.js";
 import { assemblyMotions } from "./motion.js";
 export async function loadModel(revision) {
   const [gltf, metadata] = await Promise.all([
-    new GLTFLoader().loadAsync(`/api/model/${revision}`),
+    new GLTFLoader().loadAsync(`${projectBase}/api/model/${revision}`),
     api(`parts/${revision}`),
   ]);
   const meshes = [],

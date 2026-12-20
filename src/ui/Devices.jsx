@@ -76,38 +76,94 @@ export function Devices({ fail, clients, online, access }) {
                 <p>
                   {access.linked
                     ? "Match the phone code. Build runs the linked agent with your permissions. Sessions also allows listing and using other conversations in this workspace."
-                    : "Connect an agent in the sidebar first."}
+                    : "Open the connection menu to link a session for Build."}
                 </p>
-                {access.devices.map(({ id, platform, build, sessions }) => (
-                  <div key={id}>
-                    <label>
-                      {platform} · {id.slice(0, 8)}
-                      <span className="spacer" />
-                      <input
-                        type="checkbox"
-                        checked={build}
-                        disabled={access.pending || !access.linked}
-                        onChange={(event) =>
-                          access.change(id, event.target.checked)
-                        }
-                      />
-                      Build
-                    </label>
-                    {build && (
+                {access.devices.map(
+                  ({ id, platform, build, sessions, chat, projects }) => (
+                    <div key={id}>
+                      <label>
+                        {platform} · {id.slice(0, 8)}
+                        <span className="spacer" />
+                        <input
+                          type="checkbox"
+                          checked={build}
+                          disabled={access.pending || !access.linked}
+                          onChange={(event) =>
+                            access.change(
+                              id,
+                              event.target.checked,
+                              false,
+                              false,
+                              projects,
+                            )
+                          }
+                        />
+                        Build
+                      </label>
                       <label>
                         <input
                           type="checkbox"
-                          checked={!!sessions}
+                          checked={!!projects}
                           disabled={access.pending}
                           onChange={(e) =>
-                            access.change(id, true, e.target.checked)
+                            access.change(
+                              id,
+                              !!build,
+                              sessions,
+                              chat,
+                              e.target.checked,
+                            )
                           }
                         />
-                        Sessions · {id.slice(0, 8)}
+                        Projects · create folders and sessions
                       </label>
-                    )}
-                  </div>
-                ))}
+                      {projects && (
+                        <small>
+                          Build and Chat also apply to this phone’s new projects
+                          when enabled.
+                        </small>
+                      )}
+                      {build && (
+                        <label>
+                          <input
+                            type="checkbox"
+                            checked={!!sessions}
+                            disabled={access.pending}
+                            onChange={(e) =>
+                              access.change(
+                                id,
+                                true,
+                                e.target.checked,
+                                chat,
+                                projects,
+                              )
+                            }
+                          />
+                          Sessions · {id.slice(0, 8)}
+                        </label>
+                      )}
+                      {build && access.supportsChat && (
+                        <label>
+                          <input
+                            type="checkbox"
+                            checked={!!chat}
+                            disabled={access.pending}
+                            onChange={(e) =>
+                              access.change(
+                                id,
+                                true,
+                                sessions,
+                                e.target.checked,
+                                projects,
+                              )
+                            }
+                          />
+                          Chat · read messages and send prompts
+                        </label>
+                      )}
+                    </div>
+                  ),
+                )}
               </fieldset>
             )}
             {!standalone() && (

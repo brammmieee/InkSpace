@@ -1,6 +1,52 @@
 main {
   height: 100%;
 }
+.compare-line {
+  position: absolute;
+  inset-block: 0;
+  width: 2px;
+  background: var(--accent);
+  pointer-events: none;
+}
+.compare-line button {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  transform: translate(-50%, -50%);
+  background: var(--panel);
+  border: 1px solid var(--accent);
+  border-radius: 50%;
+  width: 44px;
+  height: 44px;
+  pointer-events: auto;
+  touch-action: none;
+  cursor: ew-resize;
+}
+.dock.compare-dock {
+  top: max(8px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(520px, 96%);
+  padding: 8px;
+  gap: 8px;
+}
+.compare-dock label {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  color: var(--muted);
+  gap: 4px;
+}
+.compare-dock :is(select, span) {
+  color: var(--text);
+  min-width: 0;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 12px;
+}
 .dock.motion {
   bottom: 12px;
   left: 50%;
@@ -26,6 +72,9 @@ main {
 .motion output {
   font-variant-numeric: tabular-nums;
 }
+.motion .save-animation {
+  grid-column: 1/-1;
+}
 .build {
   display: flex;
   align-items: center;
@@ -42,8 +91,7 @@ main {
 .build > span {
   flex: 1;
 }
-.build span,
-.build-options button:first-child {
+.build span {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -58,18 +106,11 @@ main {
   flex: 1;
   text-overflow: ellipsis;
 }
-.build-options {
-  display: flex;
-  align-items: center;
-  width: 100%;
-  justify-content: space-between;
-}
-.build-options button:first-child {
-  min-width: 0;
-}
-.build-options select {
-  flex-shrink: 0;
-  min-width: 112px;
+.build-target {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
 }
 .quick-build article {
   width: min(420px, 96vw);
@@ -105,18 +146,21 @@ main {
   margin-top: 12px;
 }
 @media (pointer: coarse) {
-  .build button, .build select,
+  .build button,
+  .build select,
   .build input {
     min-height: 40px;
   }
 }
-.fullscreen-dock {
-  top: max(8px, env(safe-area-inset-top));
-  left: max(12px, env(safe-area-inset-left));
+.app {
+  --menu-bottom: 70px;
 }
-.settings {
-  bottom: 12px;
-  left: 12px;
+.bottom-bar {
+  bottom: 8px;
+  left: max(8px, env(safe-area-inset-left));
+}
+.bottom-bar .settings {
+  gap: 2px;
 }
 .finger {
   display: none;
@@ -194,14 +238,10 @@ canvas {
   max-width: 180px;
   padding-left: 6px;
 }
-.project-dock {
-  right: 12px;
-  bottom: 12px;
-}
-.project-dock span {
-  max-width: 18vw;
-  overflow: hidden;
-  text-overflow: ellipsis;
+.workspace-status {
+  left: 8px;
+  top: max(8px, env(safe-area-inset-top));
+  pointer-events: none;
 }
 .hint,
 .loading {

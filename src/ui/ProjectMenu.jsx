@@ -1,17 +1,17 @@
-import { keys } from "../../config/shortcuts.js";
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   Pencil,
-  Folder,
   Keyboard,
+  Maximize,
+  Minimize,
   Upload,
-  X,
   Settings,
   Palette,
   RefreshCw,
   RotateCw,
+  FolderPlus,
 } from "lucide-react";
-import { api } from "../api.js";
+import { api, projectBase } from "../api.js";
 import { Button, DrawerSection } from "./controls.jsx";
 import { Devices } from "./Devices.jsx";
 import { themes, applyTheme } from "../themes.js";
@@ -59,21 +59,109 @@ function Import({ go, fail, compact }) {
     </>
   );
 }
+function Projects({ canSwitch, fail }) {
+  const [list, setList] = useState(null);
+  const [creating, show] = useState(false);
+  const [pending, wait] = useState(false);
+  const [name, type] = useState("");
+  const active = projectBase.slice(3);
+  const refresh = () =>
+    api("projects")
+      .then(setList)
+      .catch((e) => fail(e.message));
+  useEffect(() => {
+    refresh();
+  }, []);
+  function open(id) {
+    location.assign(id ? `/p/${id}/` : "/");
+  }
+  async function create(e) {
+    e.preventDefault();
+    if (pending || !canSwitch()) return;
+    wait(true);
+    try {
+      const { id } = await api("projects", "POST", { name });
+      open(id);
+    } catch (error) {
+      fail(error.message);
+      wait(false);
+    }
+  }
+  if (!list) return null;
+  const current = list.projects.find((p) => p.id === active);
+  return (
+    <div className="projects">
+      <div className="project-row">
+        <select
+          aria-label="Project"
+          title={current?.workspace || current?.name}
+          value={active}
+          disabled={pending}
+          onFocus={refresh}
+          onChange={(e) => {
+            if (canSwitch()) open(e.target.value);
+          }}
+        >
+          {list.projects.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.name}
+              {list.projects.some(
+                (other) => other.id !== p.id && other.name === p.name,
+              )
+                ? ` · ${p.id.slice(-6) || "Default"}`
+                : ""}
+            </option>
+          ))}
+        </select>
+        <Button
+          title="New project"
+          icon={FolderPlus}
+          active={creating}
+          disabled={pending}
+          onClick={() => show(!creating)}
+        >
+          New project
+        </Button>
+      </div>
+      {creating && (
+        <form onSubmit={create} className="new-project">
+          <input
+            autoFocus
+            aria-label="Project name"
+            placeholder="Project name (optional)"
+            maxLength={80}
+            value={name}
+            disabled={pending}
+            onKeyDown={(e) => e.stopPropagation()}
+            onChange={(e) => type(e.target.value)}
+          />
+          <small>
+            New folder {list.root ? `in ${list.root}` : "on your computer"},
+            empty OpenCode session and blank canvas. Your current project stays
+            saved.
+          </small>
+          <button type="submit" className="active" disabled={pending}>
+            {pending ? "Creating…" : "Create & open"}
+          </button>
+        </form>
+      )}
+    </div>
+  );
+}
 export function ProjectMenu({
   project,
   sketch,
   go,
   online,
   fail,
-  toggle,
   help,
   clients,
   access,
   update,
+  canSwitch,
 }) {
-  const [theme, setTheme] = useState(document.documentElement.dataset.theme);
   const [settings, showSettings] = useState(false);
-  const settingsButton = (
+  const settingsButton = !sketch && (
     <Button
       icon={Settings}
       title="Settings"
@@ -84,7 +172,7 @@ export function ProjectMenu({
       onClick={() => showSettings(!settings)}
     />
   );
-  const revision = project.revisions.find(
+  const revision = project?.revisions.find(
     (r) => r.id === sketch?.revision,
   )?.name;
   const row = (
@@ -128,61 +216,123 @@ export function ProjectMenu({
           }
         }}
       >
-        {sketch ? "New" : "Sketch in 3D"}
+        {sketch ? "Blank canvas" : "Sketch in 3D"}
       </Button>
       {!sketch && settingsButton}
     </div>
   );
+  const projects =
+    access &&
+    (access.device && !access.canProjects ? (
+      <details className="updates new-project">
+        <summary>New project</summary>
+        <small>
+          On your computer, enable Projects in Settings → Devices for{" "}
+          {access.device.slice(0, 8)}.
+        </small>
+      </details>
+    ) : (
+      <Projects {...{ canSwitch, fail }} />
+    ));
   return (
-    <header>
-      {sketch ? (
-        <DrawerSection
-          name="Project"
-          icon={Folder}
-          summary={revision}
-          actions={
-            <>
-              {settingsButton}
-              <Button
-                title="Close drawer"
-                shortcut={keys.sidebar}
-                icon={X}
-                onClick={toggle}
-              />
-            </>
-          }
-        >
-          {row}
-        </DrawerSection>
-      ) : (
-        row
-      )}
-      <div
-        id="project-settings"
-        role="group"
-        aria-label="Settings"
-        hidden={!settings}
+    <>
+      {sketch &&
+        (projects || (
+          <strong className="settings-title">{project.project}</strong>
+        ))}
+      <header>
+        {sketch && <strong className="settings-title">Canvas</strong>}
+        {row}
+        {!sketch && projects}
+        {!sketch && settings && (
+          <SettingsContent
+            {...{ fail, clients, online, access, help, update }}
+          />
+        )}
+      </header>
+    </>
+  );
+}
+
+export function SettingsSection({ projectMenu, connection, agent, ...props }) {
+  return (
+    <>
+      <DrawerSection name="Project">{projectMenu}</DrawerSection>
+      <DrawerSection name="Connection" title={agent || "Connection"}>
+        <div className="connection-settings">
+          {connection || "Checking connection…"}
+        </div>
+      </DrawerSection>
+      <DrawerSection
+        name="Settings"
+        summary={props.update.available ? "Update available" : ""}
       >
-        <label>
-          <Palette size={16} /> Theme
-          <select
-            aria-label="Theme"
-            title="Theme"
-            value={theme}
-            onChange={(e) => {
-              applyTheme(e.target.value);
-              setTheme(e.target.value);
-            }}
-          >
-            {Object.keys(themes).map((name) => (
-              <option key={name}>{name}</option>
-            ))}
-          </select>
-        </label>
-        <Devices {...{ fail, clients, online, access }} />
-        <Button icon={Keyboard} title="Keyboard shortcuts" onClick={help}>
-          Keyboard shortcuts
-        </Button>
+        <SettingsContent {...props} />
+      </DrawerSection>
+    </>
+  );
+}
+
+function FullscreenButton({ fail }) {
+  const [fullscreen, setFullscreen] = useState(!!document.fullscreenElement);
+  useEffect(() => {
+    const sync = () => setFullscreen(!!document.fullscreenElement);
+    document.addEventListener("fullscreenchange", sync);
+    return () => document.removeEventListener("fullscreenchange", sync);
+  }, []);
+  const label = fullscreen ? "Exit full screen" : "Full screen";
+  return (
+    <Button
+      icon={fullscreen ? Minimize : Maximize}
+      title={label}
+      onClick={async () => {
+        try {
+          if (document.fullscreenElement) await document.exitFullscreen();
+          else
+            await document.documentElement.requestFullscreen({
+              navigationUI: "hide",
+            });
+        } catch (error) {
+          fail(error.message);
+        }
+      }}
+    >
+      {label}
+    </Button>
+  );
+}
+
+function SettingsContent({ fail, clients, online, access, help, update }) {
+  const [theme, setTheme] = useState(document.documentElement.dataset.theme);
+  return (
+    <div id="project-settings" role="group" aria-label="Settings">
+      <strong className="settings-title">Appearance</strong>
+      <label>
+        <Palette size={16} /> Theme
+        <select
+          aria-label="Theme"
+          title="Theme"
+          value={theme}
+          onChange={(e) => {
+            applyTheme(e.target.value);
+            setTheme(e.target.value);
+          }}
+        >
+          {Object.keys(themes).map((name) => (
+            <option key={name}>{name}</option>
+          ))}
+        </select>
+      </label>
+      {document.fullscreenEnabled && <FullscreenButton fail={fail} />}
+      <strong className="settings-title">InkSpace</strong>
+      {!projectBase && <Devices {...{ fail, clients, online, access }} />}
+      <Button icon={Keyboard} title="Keyboard shortcuts" onClick={help}>
+        Keyboard shortcuts
+      </Button>
+      <details className="updates" open={update.available || undefined}>
+        <summary>
+          {update.available ? "Update available" : "Updates & reload"}
+        </summary>
         <Button
           icon={RefreshCw}
           title={update.available ? "Reload to update" : "Check for updates"}
@@ -201,7 +351,7 @@ export function ProjectMenu({
             Reload InkSpace
           </Button>
         )}
-      </div>
-    </header>
+      </details>
+    </div>
   );
 }

@@ -26,7 +26,7 @@ function labelBounds(viewport, stroke, ctx) {
 export function drawOverlay(viewport) {
   const ctx = viewport.overlay.getContext("2d");
   ctx.clearRect(0, 0, viewport.w, viewport.h);
-  if (viewport.tool === "plane")
+  if (viewport.planeActive)
     for (const point of viewport.drawingPlane.picks || []) {
       ctx.fillStyle = ink.pick.color;
       ctx.beginPath();
