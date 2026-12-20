@@ -4,12 +4,16 @@ import { mcp } from "./mcp.js";
 import { registerPairing } from "./server/pairing.js";
 import { createPresence } from "./server/presence.js";
 import { createViewer, requestError } from "./server/viewer.js";
+import { registerProjects } from "./server/projects.js";
 
 // Only the viewer routes are shared with an authenticated remote browser.
 const local = express();
 export const presence = createPresence();
 const pairings = new Map();
-const viewer = createViewer(presence, pairings);
+const viewer = express.Router();
+registerProjects(viewer);
+viewer.use(createViewer(presence, pairings));
+viewer.use(requestError);
 local.use((req, res, next) => {
   if (
     req.headers.host !== host ||

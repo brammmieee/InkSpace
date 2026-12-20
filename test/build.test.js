@@ -5,6 +5,27 @@ import path from "node:path";
 import os from "node:os";
 import express from "express";
 import { once } from "node:events";
+import { chatMessages } from "../server/opencode.js";
+
+test("chat returns chronological conversation text only", () => {
+  const rows = [
+    {
+      id: "b",
+      type: "assistant",
+      content: [
+        { type: "reasoning", text: "private" },
+        { type: "tool", text: "output" },
+        { type: "text", text: "Reply", native: { extra: 1 } },
+      ],
+    },
+    { id: "hidden", type: "synthetic", text: "internal" },
+    { id: "a", type: "user", text: "Hello", files: ["attachment"] },
+  ];
+  assert.deepEqual(chatMessages(rows), [
+    { id: "a", role: "user", text: "Hello" },
+    { id: "b", role: "assistant", text: "Reply" },
+  ]);
+});
 
 test("builds pin a saved sketch and session; only explicit acceptance activates the model", async (t) => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "ink-test-"));
@@ -57,11 +78,14 @@ test("builds pin a saved sketch and session; only explicit acceptance activates 
     detailImage: "data:image/jpeg;base64,Yg==",
   });
   let task;
+  const prompts = [];
   registerBuild(
     app,
     () => {},
     {
       name: "Fixture",
+      messages: async (id) => [{ id: "msg", role: "assistant", text: id }],
+      prompt: async (...args) => prompts.push(args),
       list: async () => [{ id: "other", title: "Second", privateData: true }],
       connect: async (id) => ({ id, title: "Test" }),
       build: async (id, request) => {
@@ -119,16 +143,45 @@ test("builds pin a saved sketch and session; only explicit acceptance activates 
     400,
   );
   assert.equal((await post("device", grant)).status, 200);
+  assert.equal((await status("phone")).canProjects, false);
+  assert.equal(
+    (await post("device", { ...grant, projects: true })).status,
+    200,
+  );
+  assert.equal((await status("phone")).canProjects, true);
+  assert.equal((await status("other")).canProjects, false);
   assert.equal((await status("phone")).link.id, data.id);
   assert.equal((await status("")).devices.filter((d) => d.build).length, 1);
   assert.equal((await post("device", grant, "phone")).status, 403);
   assert.equal((await post("link", data, "phone")).status, 403);
   assert.equal((await post("start", data, "other")).status, 403);
+  const chat = (remote) =>
+    fetch(url + "/chat?id=chosen", { headers: { remote } });
+  const prompt = { id: "chosen", text: " follow up ", delivery: "steer" };
+  assert.equal((await chat("phone")).status, 403);
+  assert.equal((await post("chat", prompt, "phone")).status, 403);
+  assert.equal((await post("device", { ...grant, chat: true })).status, 200);
+  assert.equal((await chat("phone")).status, 200);
+  assert.equal((await chat("other")).status, 403);
+  assert.equal(
+    (await post("chat", { ...prompt, id: "other" }, "phone")).status,
+    400,
+  );
+  assert.equal((await post("chat", prompt, "phone")).status, 200);
+  assert.equal(
+    (await post("chat", { ...prompt, delivery: "queue" })).status,
+    200,
+  );
+  assert.deepEqual(prompts, [
+    ["chosen", "follow up", "steer"],
+    ["chosen", "follow up", "queue"],
+  ]);
   assert.equal(
     (await post("device", { ...grant, enabled: false })).status,
     200,
   );
   assert.equal((await post("start", data, "phone")).status, 403);
+  assert.equal((await chat("phone")).status, 403);
   const list = () => fetch(url + "/sessions", { headers: { remote: "phone" } });
   assert.equal((await list()).status, 403);
   assert.equal(

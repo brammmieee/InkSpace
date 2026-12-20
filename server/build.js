@@ -4,20 +4,36 @@ import path from "node:path";
 import { homedir } from "node:os";
 import { randomUUID, createHash } from "node:crypto";
 import { z } from "zod";
-import * as db from "../store.js";
+import * as primary from "../store.js";
 
 const sessionID = z.string().min(1).max(256);
-const workspace = path.resolve(process.env.INKSPACE_WORKSPACE || db.dir);
+const defaultWorkspace = path.resolve(
+  process.env.INKSPACE_WORKSPACE || primary.dir,
+);
 const adapterPath = process.env.INKSPACE_ADAPTER;
 const { createAdapter } = await import(
   adapterPath ? pathToFileURL(path.resolve(adapterPath)).href : "./opencode.js"
 );
-const key = createHash("sha256")
-  .update(JSON.stringify([workspace, db.dir, adapterPath]))
-  .digest("hex");
-const linkFile = path.join(homedir(), ".inkspace", "sessions", key + ".json");
+function sessionFile(workspace, db) {
+  const key = createHash("sha256")
+    .update(JSON.stringify([workspace, db.dir, adapterPath]))
+    .digest("hex");
+  return path.join(homedir(), ".inkspace", "sessions", key + ".json");
+}
+function saveLink(linkFile, next) {
+  fs.mkdirSync(path.dirname(linkFile), { recursive: true, mode: 0o700 });
+  fs.writeFileSync(linkFile, JSON.stringify(next), { mode: 0o600 });
+}
+export async function startSession(workspace, db) {
+  const link = await createAdapter(workspace).connect(
+    "new",
+    `InkSpace · ${db.catalog().project}`,
+  );
+  saveLink(sessionFile(workspace, db), link);
+  return link.id;
+}
 
-function prepare(sketch, instruction, engine) {
+function prepare(db, sketch, instruction, engine) {
   const folder = path.join(db.dir, "builds", randomUUID());
   fs.mkdirSync(folder, { recursive: true, mode: 0o700 });
   const revision = db.revision(sketch.revision);
@@ -48,9 +64,13 @@ Follow the design request in the snapshot's instruction field, or the sketch if 
 export function registerBuild(
   app,
   notify,
-  adapter = createAdapter(workspace),
+  adapter,
   pairings = new Map(),
+  db = primary,
+  workspace = defaultWorkspace,
 ) {
+  adapter ??= createAdapter(workspace);
+  const linkFile = sessionFile(workspace, db);
   let link = fs.existsSync(linkFile)
     ? JSON.parse(fs.readFileSync(linkFile, "utf8"))
     : null;
@@ -58,10 +78,16 @@ export function registerBuild(
     locked = false,
     stop;
   const allowed = ({ device }) =>
-    device?.build === true && device.expires > Date.now();
+    device?.build === true &&
+    device.expires > Date.now() &&
+    (!device.projectSession || device.projectSession === link?.id);
   const selected = ({ device }) => device?.choice ?? link;
   const canSwitch = (locals) =>
     !locals.network || (allowed(locals) && locals.device.sessions === true);
+  const supportsChat = !!(adapter.messages && adapter.prompt);
+  const canChat = (locals) =>
+    supportsChat &&
+    (!locals.network || (allowed(locals) && locals.device.chat === true));
   const status = (res) => {
     const local = !res.locals.network;
     const remote = !local && allowed(res.locals);
@@ -69,16 +95,21 @@ export function registerBuild(
       agent: adapter.name,
       local,
       remote,
+      canProjects: local || !!res.locals.device?.projects,
       canSwitch: canSwitch(res.locals),
+      supportsChat,
+      canChat: canChat(res.locals),
       device: res.locals.device?.id,
       devices: local
         ? [...pairings.values()]
             .filter((d) => d.expires > Date.now())
-            .map(({ id, platform, build, sessions }) => ({
+            .map(({ id, platform, build, sessions, chat, projects }) => ({
               id,
               platform,
               build,
               sessions,
+              chat,
+              projects,
             }))
         : undefined,
       link: local || remote ? selected(res.locals) : null,
@@ -104,14 +135,61 @@ export function registerBuild(
       }
     };
   app.get("/api/build", (_, res) => res.json(status(res)));
+  app.get("/api/build/chat", async (req, res) => {
+    res.set("Cache-Control", "no-store");
+    const current = () =>
+      canChat(res.locals) &&
+      !!req.query.id &&
+      selected(res.locals)?.id === req.query.id;
+    if (!current())
+      return res
+        .status(403)
+        .json({ error: "Check chat access and the selected session." });
+    const cursor = z
+      .string()
+      .min(1)
+      .max(2048)
+      .optional()
+      .parse(req.query.cursor);
+    const page = await adapter.messages(req.query.id, cursor);
+    if (!current())
+      return res.status(403).json({ error: "Chat access changed." });
+    res.json(
+      Array.isArray(page)
+        ? { messages: page }
+        : { messages: page.messages, older: page.older },
+    );
+  });
+  app.post(
+    "/api/build/chat",
+    (req, res, next) => {
+      if (!canChat(res.locals))
+        return res.status(403).json({ error: "Chat access is disabled." });
+      next();
+    },
+    change(async (body, res) => {
+      const { id, text, delivery } = z
+        .object({
+          id: sessionID,
+          text: z.string().trim().min(1).max(4000),
+          delivery: z.enum(["queue", "steer"]),
+        })
+        .parse(body);
+      if (selected(res.locals)?.id !== id)
+        throw Error("Session changed. Check the recipient.");
+      await adapter.prompt(id, text, delivery);
+    }),
+  );
   app.post(
     "/api/build/device",
     change(async (body) => {
-      const { id, enabled, session, sessions } = z
+      const { id, enabled, session, sessions, chat, projects } = z
         .object({
           id: z.uuid(),
           enabled: z.boolean(),
           sessions: z.boolean().default(false),
+          chat: z.boolean().default(false),
+          projects: z.boolean().default(false),
           session: sessionID.nullable(),
         })
         .parse(body);
@@ -123,6 +201,9 @@ export function registerBuild(
         throw Error("Check the linked agent session.");
       device.build = enabled;
       device.sessions = enabled && sessions;
+      device.chat = enabled && chat;
+      device.projects = projects;
+      device.notifyProjects?.();
       if (!device.sessions) delete device.choice;
     }, true),
   );
@@ -164,12 +245,16 @@ export function registerBuild(
               sessionID.parse(body.id),
               `InkSpace · ${db.catalog().project}`,
             );
-      fs.mkdirSync(path.dirname(linkFile), { recursive: true, mode: 0o700 });
-      fs.writeFileSync(linkFile, JSON.stringify(next), { mode: 0o600 });
+      saveLink(linkFile, next);
       if (next?.id !== link?.id)
         for (const device of pairings.values()) {
-          device.build = device.sessions = false;
+          device.projects =
+            device.build =
+            device.sessions =
+            device.chat =
+              false;
           delete device.choice;
+          device.notifyProjects?.();
         }
       link = next;
       job = null;
@@ -218,7 +303,7 @@ export function registerBuild(
         throw Error("Sketch changed. Check the latest marks.");
       if (!instruction && !source.strokes.length && !source.annotations?.length)
         throw Error("Sketch something or describe a change first.");
-      const request = prepare(source, instruction, engine);
+      const request = prepare(db, source, instruction, engine);
       const task = await adapter.build(id, request);
       stop = task.stop;
       job = {

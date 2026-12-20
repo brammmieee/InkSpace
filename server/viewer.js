@@ -2,7 +2,7 @@ import express from "express";
 import { fileURLToPath } from "node:url";
 import { server } from "../config/server.js";
 import { limits } from "../config/drawing.js";
-import * as db from "../store.js";
+import * as primary from "../store.js";
 import { registerBuild } from "./build.js";
 
 export function requestError(err, req, res, next) {
@@ -10,7 +10,12 @@ export function requestError(err, req, res, next) {
   res.status(400).json({ error: err.message.slice(0, server.errorLength) });
 }
 
-export function createViewer({ subscribe, notify }, pairings) {
+export function createViewer(
+  { subscribe, notify },
+  pairings,
+  db = primary,
+  workspace,
+) {
   const app = express();
   app.use((req, res, next) => {
     res.set("Cross-Origin-Resource-Policy", "same-origin");
@@ -21,7 +26,7 @@ export function createViewer({ subscribe, notify }, pairings) {
     next();
   });
   app.use(express.json({ limit: server.jsonLimit }));
-  registerBuild(app, notify, undefined, pairings);
+  registerBuild(app, notify, undefined, pairings, db, workspace);
   app.get("/events", subscribe);
   app.get("/api/project", (_, res) => res.json(db.catalog()));
   app.get("/api/model/:id", (req, res) => res.sendFile(db.glb(req.params.id)));
